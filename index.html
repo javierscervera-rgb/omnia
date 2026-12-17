@@ -1,0 +1,99 @@
+<!DOCTYPE html>
+<html lang="es">
+<head>
+<meta charset="utf-8">
+<meta name="viewport" content="width=device-width, initial-scale=1">
+<title>OMNIA · Parroquia San Sebastián Mártir</title>
+<meta name="description" content="OMNIA: acceso a todas las herramientas de la Parroquia San Sebastián Mártir.">
+<meta name="theme-color" content="#7a0006">
+<meta name="robots" content="noindex">
+<link rel="icon" href="favicon.png">
+<link rel="apple-touch-icon" href="apple-touch-icon.png">
+<style>
+  :root{
+    --granate:#7a0006; --oro:#c79a3b; --tinta:#1d1a1a; --gris:#5f5a5a;
+    --linea:#ece7e4; --fondo:#faf7f5; --tarjeta:#fff; --radio:18px;
+    --sombra:0 6px 24px rgba(40,10,10,.08);
+    --sans:system-ui,-apple-system,"Segoe UI",Roboto,"Helvetica Neue",Arial,sans-serif;
+    --serif:"Iowan Old Style","Palatino Linotype",Palatino,Georgia,serif;
+  }
+  @media (prefers-color-scheme:dark){
+    :root{ --tinta:#f3ecea; --gris:#b9afad; --linea:#3a2f2e; --fondo:#171212; --tarjeta:#221a19; --sombra:0 6px 24px rgba(0,0,0,.35); }
+  }
+  *{box-sizing:border-box}
+  body{margin:0;font-family:var(--sans);color:var(--tinta);background:var(--fondo);min-height:100vh;display:flex;flex-direction:column}
+  header{background:var(--granate);color:#fff;padding:2.5rem 1.25rem 3.5rem;text-align:center}
+  header img{width:72px;height:72px;border-radius:50%;background:#fff;padding:4px}
+  h1{font-family:var(--serif);font-size:clamp(2.4rem,7vw,3.4rem);letter-spacing:.18em;margin:.6rem 0 .2rem;font-weight:700}
+  h1 span{color:var(--oro)}
+  header p{margin:0;opacity:.85}
+  main{width:100%;max-width:1040px;margin:-2rem auto 0;padding:0 1.25rem 3rem;flex:1}
+  .rejilla{display:grid;grid-template-columns:repeat(auto-fill,minmax(250px,1fr));gap:1rem;list-style:none;padding:0;margin:0}
+  .rejilla a{display:flex;gap:1rem;align-items:flex-start;height:100%;padding:1.25rem;background:var(--tarjeta);border:1px solid var(--linea);border-radius:var(--radio);box-shadow:var(--sombra);color:inherit;text-decoration:none;transition:transform .15s,border-color .15s}
+  .rejilla a:hover,.rejilla a:focus-visible{transform:translateY(-3px);border-color:var(--oro);outline:none}
+  .icono{flex:none;width:48px;height:48px;border-radius:14px;display:grid;place-items:center;background:var(--granate);color:#fff}
+  .icono svg{width:26px;height:26px}
+  h2{font-family:var(--serif);font-size:1.25rem;margin:.1rem 0 .25rem}
+  .rejilla p{margin:0;color:var(--gris);font-size:.93rem;line-height:1.4}
+  .pronto{opacity:.55;pointer-events:none}
+  .pronto h2::after{content:" · próximamente";font-family:var(--sans);font-size:.75rem;color:var(--oro);font-weight:600}
+  footer{text-align:center;color:var(--gris);font-size:.85rem;padding:1.5rem}
+  footer a{color:inherit}
+</style>
+</head>
+<body>
+<header>
+  <img src="logo.png" alt="Parroquia San Sebastián Mártir">
+  <h1>OMNI<span>A</span></h1>
+  <p>Todas las herramientas de la parroquia en un solo sitio</p>
+</header>
+
+<main>
+  <ul class="rejilla" id="rejilla"></ul>
+</main>
+
+<footer>
+  <a href="https://www.sansebastianmartir.es/">Parroquia San Sebastián Mártir</a> · San Sebastián de los Reyes
+</footer>
+
+<script>
+  // Para añadir o cambiar una herramienta, edita esta lista.
+  // Si "url" está vacío, la tarjeta aparece como "próximamente".
+  const HERRAMIENTAS = [
+    { nombre: "Cancionero", url: "https://cancionero.sansebastianmartir.es/",
+      texto: "Canciones con acordes para misas y celebraciones.", icono: "musica" },
+    { nombre: "Certificados", url: "https://certificados.herramientasacerdotal.es/",
+      texto: "Partidas y certificados parroquiales.", icono: "documento" },
+    { nombre: "Catequesis", url: "https://catequesis.sansebastianmartir.es/",
+      texto: "Sesiones, materiales y oratorios de catequesis.", icono: "libro" },
+    { nombre: "Promultis", url: "",
+      texto: "Promultis.", icono: "pantalla" },
+    { nombre: "Cucharillas", url: "https://cucharillas.es/",
+      texto: "Comunidad, agenda y devocionario de Cucharillas.", icono: "cuchara" },
+    { nombre: "Herramientas", url: "https://herramientasacerdotal.es/",
+      texto: "Biblia, misal, homilías, epacta y más.", icono: "herramienta" },
+  ];
+
+  const ICONOS = {
+    musica: '<path d="M9 18V5l12-2v13"/><circle cx="6" cy="18" r="3"/><circle cx="18" cy="16" r="3"/>',
+    documento: '<path d="M14 3H6a2 2 0 0 0-2 2v14a2 2 0 0 0 2 2h12a2 2 0 0 0 2-2V9z"/><path d="M14 3v6h6M8 13h8M8 17h5"/>',
+    libro: '<path d="M4 19.5A2.5 2.5 0 0 1 6.5 17H20V3H6.5A2.5 2.5 0 0 0 4 5.5z"/><path d="M4 19.5A2.5 2.5 0 0 0 6.5 22H20v-5M12 6v6M9.5 8.5h5"/>',
+    pantalla: '<rect x="2" y="4" width="20" height="13" rx="2"/><path d="M8 21h8M12 17v4"/>',
+    cuchara: '<ellipse cx="12" cy="7" rx="4" ry="5"/><path d="M12 12v10"/>',
+    herramienta: '<path d="M14.7 6.3a4 4 0 0 0-5.4 5.4L3 18l3 3 6.3-6.3a4 4 0 0 0 5.4-5.4l-2.6 2.6-2.4-.6-.6-2.4z"/>',
+  };
+
+  const rejilla = document.getElementById("rejilla");
+  for (const h of HERRAMIENTAS) {
+    const li = document.createElement("li");
+    const a = document.createElement("a");
+    if (h.url) a.href = h.url; else a.className = "pronto";
+    a.innerHTML = `<span class="icono"><svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="1.8" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true">${ICONOS[h.icono]}</svg></span><span><h2></h2><p></p></span>`;
+    a.querySelector("h2").textContent = h.nombre;
+    a.querySelector("p").textContent = h.texto;
+    li.appendChild(a);
+    rejilla.appendChild(li);
+  }
+</script>
+</body>
+</html>
