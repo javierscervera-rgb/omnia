@@ -80,14 +80,15 @@ test("cámara que no responde", async () => {
   const r = await ver(e, await cookie(e), "Altar"); assert.equal(r.status, 502); assert.match((await r.json()).error, /no responde/);
 });
 test("servidores de conexión con y sin TURN", async () => {
-  const ice = async (e) => (await (await pide(e, "/api/camaras/ice", { method: "POST", headers: { Cookie: await cookie(e) } })).json()).iceServers;
-  assert.match((await ice(conMac(() => 0)))[0].urls[0], /^stun:/);
+  const ice = async (e) => (await (await pide(e, "/api/camaras/ice", { method: "POST", headers: { Cookie: await cookie(e) } })).json());
+  assert.match((await ice(conMac(() => 0))).iceServers[0].urls[0], /^stun:/);
   const real = globalThis.fetch;
   try {
     const claves = { TURN_KEY_ID: "k", TURN_KEY_API_TOKEN: "t" };
-    globalThis.fetch = async () => Response.json({ iceServers: [{ urls: ["turn:x"] }] }, { status: 201 });
-    assert.equal((await ice(conMac(() => 0, claves)))[0].urls[0], "turn:x");
-    globalThis.fetch = async () => new Response("", { status: 500 });
-    assert.match((await ice(conMac(() => 0, claves)))[0].urls[0], /^stun:/);
+    globalThis.fetch = async () => Response.json({ iceServers: [{ urls: ["turn:x:53?transport=udp", "turn:x:3478"], username: "u", credential: "c" }] }, { status: 201 });
+    assert.equal((await ice(conMac(() => 0, claves))).iceServers[0].urls[0], "turn:x:3478");
+    globalThis.fetch = async () => new Response("", { status: 401 });
+    assert.equal((await ice(conMac(() => 0, claves))).turn, "HTTP 401");
+    assert.match((await ice(conMac(() => 0, claves))).iceServers[0].urls[0], /^stun:/);
   } finally { globalThis.fetch = real; }
 });

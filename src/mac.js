@@ -39,18 +39,22 @@ export async function conectar(env, nombre, oferta) {
 // en redes móviles que no permiten la conexión directa.
 export async function servidoresIce(env) {
   const basico = [{ urls: ["stun:stun.cloudflare.com:3478"] }];
-  if (!env.TURN_KEY_ID || !env.TURN_KEY_API_TOKEN) return basico;
+  if (!env.TURN_KEY_ID || !env.TURN_KEY_API_TOKEN) return { iceServers: basico, turn: "falta" };
   try {
-    const r = await fetch(`https://rtc.live.cloudflare.com/v1/turn/keys/${env.TURN_KEY_ID}/credentials/generate-ice-servers`, {
+    const r = await fetch(`https://rtc.live.cloudflare.com/v1/turn/keys/${env.TURN_KEY_ID.trim()}/credentials/generate-ice-servers`, {
       method: "POST",
-      headers: { Authorization: `Bearer ${env.TURN_KEY_API_TOKEN}`, "Content-Type": "application/json" },
+      headers: { Authorization: `Bearer ${env.TURN_KEY_API_TOKEN.trim()}`, "Content-Type": "application/json" },
       body: JSON.stringify({ ttl: 7200 }),
       signal: AbortSignal.timeout(5000),
     });
     if (!r.ok) throw new Error(`HTTP ${r.status}`);
-    return (await r.json()).iceServers;
+    // Los navegadores bloquean el puerto 53 y esperarían en balde.
+    const iceServers = (await r.json()).iceServers
+      .map((s) => ({ ...s, urls: [s.urls].flat().filter((u) => !/:53(\?|$)/.test(u)) }))
+      .filter((s) => s.urls.length);
+    return { iceServers, turn: "ok" };
   } catch (e) {
     console.error("TURN", e.message);
-    return basico;
+    return { iceServers: basico, turn: /^HTTP \d+$/.test(e.message) ? e.message : "sin respuesta" };
   }
 }

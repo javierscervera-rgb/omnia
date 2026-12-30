@@ -22,7 +22,7 @@ async function camaras(request, env, ruta) {
   if (!env.MAC) return json({ pendiente: true, camaras: [] });
   try {
     if (ruta === "/api/camaras" && request.method === "GET") return json({ camaras: await listarCamaras(env) });
-    if (ruta === "/api/camaras/ice" && request.method === "POST") return json({ iceServers: await servidoresIce(env) });
+    if (ruta === "/api/camaras/ice" && request.method === "POST") return json(await servidoresIce(env));
     if (ruta === "/api/camaras/ver" && request.method === "POST") {
       const { camara, oferta } = await request.json().catch(() => ({}));
       if (!nombreValido(camara) || typeof oferta !== "string" || oferta.length > 50000) return json({ error: "Cámara no válida." }, 400);

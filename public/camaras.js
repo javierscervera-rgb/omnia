@@ -24,6 +24,10 @@
     pc.addEventListener("icegatheringstatechange", () => pc.iceGatheringState === "complete" && ok());
   });
 
+  // Resumen técnico del fallo, sin direcciones: qué caminos ofrecía cada lado y hasta dónde se llegó.
+  const tipos = (d) => [...new Set([...(d?.sdp || "").matchAll(/ typ (\w+)/g)].map((m) => m[1]))].join("+") || "nada";
+  const detalle = (con, turn) => con ? ` (TURN ${turn} · aquí ${tipos(con.localDescription)} · Mac ${tipos(con.remoteDescription)} · ${con.iceConnectionState}/${con.connectionState})` : "";
+
   function tarjeta(nombre) {
     const caja = document.createElement("article");
     caja.className = "vista";
@@ -34,7 +38,7 @@
     const texto = (t) => { ver.textContent = t; ver.setAttribute("aria-label", `${nombre}: ${t}`); };
     texto("▶ Ver en directo");
 
-    let video, pc, reloj, espera;
+    let video, pc, turn, reloj, espera;
     const cerrar = (motivo) => {
       clearTimeout(reloj); clearTimeout(espera);
       pc?.close();
@@ -54,11 +58,12 @@
       v.setAttribute("aria-label", nombre);
       parar.add(cerrar);
       reloj = setTimeout(() => cerrar(`Parada a los ${MINUTOS} minutos. ▶ Seguir viendo`), MINUTOS * 60000);
-      const fallo = () => { if (video === v) cerrar("No se ha podido ver la cámara. ▶ Reintentar"); };
+      const fallo = () => { if (video === v) cerrar(`No se ha podido ver la cámara. ▶ Reintentar${detalle(pc, turn)}`); };
       espera = setTimeout(fallo, 30000);
       try {
-        const { iceServers } = await enviar("/api/camaras/ice", {});
+        const { iceServers, turn: t } = await enviar("/api/camaras/ice", {});
         if (video !== v) return;
+        turn = t;
         const con = pc = new RTCPeerConnection({ iceServers });
         con.addTransceiver("video", { direction: "recvonly" });
         con.ontrack = (e) => { v.srcObject = e.streams[0] || new MediaStream([e.track]); v.play().catch(() => {}); };
