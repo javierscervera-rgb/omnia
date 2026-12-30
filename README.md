@@ -4,6 +4,8 @@ Portal de acceso a las herramientas de la Parroquia San Sebastián Mártir, publ
 
 Para añadir o cambiar una herramienta, edita la lista `HERRAMIENTAS` al principio del `<script>` de `index.html`. Si una entrada tiene `url: ""`, aparece como "próximamente".
 
+Debajo de las herramientas, el apartado **En directo** muestra en pequeño la pantalla de la entrada y el kiosco. Son las webs publicadas (`/pantalla` y `/kiosk` de www.sansebastianmartir.es), así que se actualizan solas. Se cambian en la lista `VISTAS` de `index.html`.
+
 ## Puesta en marcha (una sola vez)
 
 1. **GitHub → este repositorio → Settings → General → Danger Zone → Change visibility → Public** (GitHub Pages gratis solo funciona en repos públicos).
