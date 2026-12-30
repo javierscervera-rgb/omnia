@@ -1,0 +1,42 @@
+<!DOCTYPE html>
+<html lang="es">
+<head>
+<meta charset="utf-8">
+<meta name="viewport" content="width=device-width, initial-scale=1">
+<title>Códigos de las cámaras · OMNIA</title>
+<meta name="robots" content="noindex">
+<link rel="icon" href="favicon.png">
+<style>
+  :root{--granate:#7a0006;--oro:#c79a3b;--tinta:#1d1a1a;--gris:#5f5a5a;--borde:#8d8582;--fondo:#faf7f5;--tarjeta:#fff}
+  @media (prefers-color-scheme:dark){:root{--tinta:#f3ecea;--gris:#b9afad;--borde:#8f8280;--fondo:#171212;--tarjeta:#221a19}}
+  *{box-sizing:border-box}
+  body{margin:0;color:var(--tinta);background:var(--fondo);font:1rem/1.45 system-ui,-apple-system,"Segoe UI",Roboto,Arial,sans-serif}
+  main{max-width:460px;margin:0 auto;padding:1.5rem 1.25rem 3rem}
+  h1{font-family:"Iowan Old Style",Palatino,Georgia,serif;font-size:1.7rem;margin:0 0 .5rem}
+  p{color:var(--gris);margin:0 0 1rem}
+  form{padding:1.25rem;background:var(--tarjeta);border-radius:18px;box-shadow:0 6px 24px rgba(40,10,10,.1)}
+  label{display:block;font-weight:600;margin:0 0 1rem}
+  input,button,textarea{width:100%;font:inherit;border-radius:10px;padding:.8rem}
+  input,textarea{margin-top:.35rem;border:1px solid var(--borde);background:transparent;color:inherit}
+  textarea{font:.75rem/1.4 ui-monospace,Menlo,monospace;height:8rem}
+  button{border:0;background:var(--granate);color:#fff;font-weight:600;cursor:pointer}
+  :focus-visible{outline:3px solid var(--oro);outline-offset:2px}
+  #estado{margin:1rem 0 .5rem;color:inherit;font-weight:600}
+</style>
+</head>
+<body>
+<main>
+  <h1>Códigos de las cámaras</h1>
+  <p>Se cifran en este dispositivo y solo el Mac mini puede leerlos. Esta página no los envía a ningún sitio: copia el resultado y pégalo en el chat.</p>
+  <form id="f" autocomplete="off">
+    <label>Presbiterio<input name="Presbiterio" required autocomplete="off" autocapitalize="off" autocorrect="off" spellcheck="false" maxlength="64"></label>
+    <label>Coro<input name="Coro" required autocomplete="off" autocapitalize="off" autocorrect="off" spellcheck="false" maxlength="64"></label>
+    <label>Capilla del Santísimo<input name="Capilla del Santísimo" required autocomplete="off" autocapitalize="off" autocorrect="off" spellcheck="false" maxlength="64"></label>
+    <button id="b">Cifrar y copiar</button>
+  </form>
+  <p id="estado" role="status"></p>
+  <textarea id="r" readonly hidden aria-label="Texto cifrado"></textarea>
+</main>
+<script src="codigos.js"></script>
+</body>
+</html>
