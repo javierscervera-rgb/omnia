@@ -1,0 +1,17 @@
+{
+  "$schema": "node_modules/wrangler/config-schema.json",
+  "name": "omnia",
+  "main": "src/index.js",
+  "compatibility_date": "2026-12-01",
+  // Solo se entra por el dominio propio.
+  "workers_dev": false,
+  "preview_urls": false,
+  "routes": [{ "pattern": "omnia.sansebastianmartir.es", "custom_domain": true }],
+  // La contraseña se comprueba antes de servir cualquier archivo.
+  "assets": { "directory": "./public", "binding": "ASSETS", "run_worker_first": true },
+  // Máximo 5 intentos de contraseña por minuto y conexión.
+  "ratelimits": [{ "name": "INTENTOS", "namespace_id": "7301", "simple": { "limit": 5, "period": 60 } }],
+  // Servidor de IMOU para cuentas europeas.
+  "vars": { "IMOU_HOST": "openapi-fk.easy4ip.com" }
+  // Secretos (nunca en este archivo): CLAVE_OMNIA, SECRETO_SESION, IMOU_APP_ID, IMOU_APP_SECRET
+}

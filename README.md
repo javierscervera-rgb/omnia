@@ -1,14 +1,33 @@
 # OMNIA
 
-Portal de acceso a las herramientas de la Parroquia San Sebastián Mártir, publicado en **omnia.sansebastianmartir.es** con GitHub Pages.
+Portal de acceso a las herramientas de la Parroquia San Sebastián Mártir, en **omnia.sansebastianmartir.es**. Se entra con una contraseña común y funciona en Cloudflare Workers (antes, en GitHub Pages).
 
-Para añadir o cambiar una herramienta, edita la lista `HERRAMIENTAS` al principio del `<script>` de `index.html`. Si una entrada tiene `url: ""`, aparece como "próximamente".
+- `public/`: el portal. Las herramientas están en la lista `HERRAMIENTAS` de `index.html` y las webs incrustadas en `VISTAS`. Si una herramienta tiene `url: ""`, aparece como "próximamente".
+- `src/`: el servidor. Comprueba la contraseña antes de entregar cualquier página y pide el vídeo a IMOU.
+- **Este repositorio es público: nunca guardes aquí contraseñas ni claves.**
 
-Debajo de las herramientas, el apartado **En directo** muestra en pequeño la pantalla de la entrada y el kiosco. Son las webs publicadas (`/pantalla` y `/kiosk` de www.sansebastianmartir.es), así que se actualizan solas. Se cambian en la lista `VISTAS` de `index.html`.
+## Secretos
 
-## Puesta en marcha (una sola vez)
+Se guardan en Cloudflare (Workers → omnia → Settings → Variables and Secrets) o con `npx wrangler secret put NOMBRE`:
 
-1. **GitHub → este repositorio → Settings → General → Danger Zone → Change visibility → Public** (GitHub Pages gratis solo funciona en repos públicos).
-2. **Settings → Pages**: *Source* = "Deploy from a branch", rama `main`, carpeta `/ (root)`. En *Custom domain* debe aparecer `omnia.sansebastianmartir.es` (viene del archivo `CNAME`).
-3. **IONOS → Dominios y SSL → sansebastianmartir.es → DNS → Añadir registro**: tipo **CNAME**, nombre `omnia`, apunta a `javierscervera-rgb.github.io`. No toques los registros de correo.
-4. Cuando GitHub detecte el DNS (de minutos a unas horas), marca **Enforce HTTPS** en Settings → Pages.
+| Nombre | Qué es |
+| --- | --- |
+| `CLAVE_OMNIA` | La contraseña de entrada. Al cambiarla se cierran todas las sesiones. |
+| `SECRETO_SESION` | Texto aleatorio largo (`openssl rand -hex 32`). |
+| `IMOU_APP_ID`, `IMOU_APP_SECRET` | Claves de la cuenta de desarrollador de IMOU. Sin ellas las cámaras salen como "próximamente". |
+
+Sin `CLAVE_OMNIA` o `SECRETO_SESION`, la web queda cerrada. `IMOU_HOST` (en `wrangler.jsonc`) es el servidor de IMOU para Europa.
+
+## Cámaras
+
+Salen solas todas las de la cuenta de IMOU. Se ven en calidad normal y se paran a los 5 minutos (`MINUTOS` en `public/camaras.js`), porque IMOU incluye gratis 2 GB de vídeo y 30.000 consultas al mes.
+
+## Probar y publicar
+
+```
+npm install
+npm test
+npm run deploy
+```
+
+Subir cambios a GitHub no los publica: hay que ejecutar `npm run deploy`.

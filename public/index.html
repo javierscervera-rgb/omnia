@@ -62,6 +62,16 @@
     .vista{width:100%;flex:none!important}
     .vista:not(.grande) .marco.vertical{max-width:240px;margin:0 auto}
   }
+  /* Cámaras de la iglesia */
+  .nota{margin:0 0 1rem;color:var(--gris);font-size:.93rem}
+  .nota:empty{display:none}
+  .camaras{display:grid;grid-template-columns:repeat(auto-fill,minmax(min(100%,300px),1fr));gap:1rem}
+  .imagen{position:relative;aspect-ratio:16/9;border-radius:10px;overflow:hidden;background:#171212;color:#fff}
+  .imagen video{position:absolute;inset:0;width:100%;height:100%;object-fit:contain}
+  .imagen button{position:absolute;inset:0;width:100%;height:100%;border:0;padding:1rem;background:#171212;color:#fff;font:600 1rem/1.4 var(--sans);cursor:pointer}
+  .imagen button:disabled{cursor:default;color:#b9afad}
+  footer form{display:inline}
+  footer button{font:inherit;color:inherit;background:none;border:0;padding:0;text-decoration:underline;cursor:pointer}
   footer{text-align:center;color:var(--gris);font-size:.85rem;padding:1.5rem}
   footer a{color:inherit}
 </style>
@@ -75,6 +85,11 @@
 
 <main>
   <ul class="rejilla" id="rejilla"></ul>
+  <section class="directo" id="camaras" aria-labelledby="t-camaras" hidden>
+    <h2 id="t-camaras">Cámaras de la iglesia</h2>
+    <p class="nota" id="nota-camaras" role="status"></p>
+    <div class="camaras" id="lista-camaras"></div>
+  </section>
   <section class="directo" aria-labelledby="t-directo">
     <h2 id="t-directo">En directo</h2>
     <div class="vistas" id="vistas"></div>
@@ -83,6 +98,7 @@
 
 <footer>
   <a href="https://www.sansebastianmartir.es/">Parroquia San Sebastián Mártir</a> · San Sebastián de los Reyes
+  · <form method="post" action="/salir"><button>Cerrar sesión</button></form>
 </footer>
 
 <script>
@@ -164,7 +180,7 @@
     const ampliar = (si) => {
       caja.classList.toggle("grande", si);
       document.body.style.overflow = si ? "hidden" : "";
-      for (const o of document.querySelectorAll("header, footer, .rejilla, #t-directo, .vista"))
+      for (const o of document.querySelectorAll("header, footer, .rejilla, #camaras, #t-directo, .vista"))
         if (o !== caja) o.inert = si;
       boton.textContent = si ? "Cerrar" : "Ampliar";
       boton.setAttribute("aria-label", `${boton.textContent} ${v.nombre}`);
@@ -180,5 +196,6 @@
   }
   addEventListener("keydown", (e) => { if (e.key === "Escape" && cerrar) cerrar(); });
 </script>
+<script src="camaras.js"></script>
 </body>
 </html>
