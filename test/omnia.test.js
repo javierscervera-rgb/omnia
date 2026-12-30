@@ -1,41 +1,29 @@
 import { test, beforeEach } from "node:test";
 import assert from "node:assert/strict";
-import { createHash } from "node:crypto";
 import worker from "../src/index.js";
 
 const U = "https://omnia.sansebastianmartir.es";
-let permitido, app = 0;
+let permitido, llamadas;
 const env = (extra = {}) => ({
-  CLAVE_OMNIA: "clave de prueba", SECRETO_SESION: "s3creto", IMOU_HOST: "openapi-fk.easy4ip.com",
+  CLAVE_OMNIA: "clave de prueba", SECRETO_SESION: "s3creto",
   INTENTOS: { limit: async () => ({ success: permitido }) },
   ASSETS: { fetch: async (r) => new Response("ARCHIVO " + new URL(r.url).pathname) }, ...extra,
 });
-const conImou = () => env({ IMOU_APP_ID: `app${++app}`, IMOU_APP_SECRET: "sss" });
+const conMac = (responder, extra) => env({ MAC: { fetch: async (url, o) => { llamadas.push({ url, o }); return responder(url, o); } }, ...extra });
 const pide = (e, ruta, o) => worker.fetch(new Request(U + ruta, o), e);
 const entra = (e, clave) => pide(e, "/entrar", { method: "POST", body: new URLSearchParams({ clave }) });
 const cookie = async (e) => (await entra(e, "clave de prueba")).headers.get("Set-Cookie").split(";")[0];
-const ver = (e, c, id) => pide(e, "/api/camaras/ver", { method: "POST", headers: { Cookie: c }, body: JSON.stringify({ id }) });
+const ver = (e, c, camara, oferta = "v=0") => pide(e, "/api/camaras/ver", { method: "POST", headers: { Cookie: c }, body: JSON.stringify({ camara, oferta }) });
 
-let llamadas;
-function imou(respuestas) {
-  llamadas = [];
-  globalThis.fetch = async (url, o) => {
-    const ruta = String(url).split("/openapi/")[1], b = JSON.parse(o.body);
-    llamadas.push({ url: String(url), ruta, b });
-    const r = ruta === "accessToken" && !respuestas.accessToken ? { accessToken: "T" } : respuestas[ruta];
-    const v = Array.isArray(r) ? r.shift() : r;
-    return Response.json({ result: typeof v === "string" ? { code: v, msg: "x" } : { code: "0", data: v } });
-  };
-}
-beforeEach(() => { permitido = true; imou({}); });
+beforeEach(() => { permitido = true; llamadas = []; });
 
 test("sin sesión no se sirve ningún archivo ni dato", async () => {
   for (const r of ["/", "/index.html", "/camaras.js", "/no-existe"]) {
     const x = await pide(env(), r); assert.equal(x.status, 401); assert.doesNotMatch(await x.text(), /ARCHIVO/);
   }
-  const e = conImou();
+  const e = conMac(() => new Response("x"));
   assert.equal((await pide(e, "/api/camaras")).status, 401);
-  assert.equal((await ver(e, "x=1", "A:0")).status, 401);
+  assert.equal((await ver(e, "x=1", "Altar")).status, 401);
   assert.equal(llamadas.length, 0);
 });
 test("sin contraseña configurada queda cerrada", async () => {
@@ -61,38 +49,45 @@ test("cookie falsa, caducada o de otra contraseña no vale", async () => {
   const real = Date.now; Date.now = () => real() + 31 * 86400e3;
   try { assert.equal(await con(env(), c), 401); } finally { Date.now = real; }
 });
-test("sin claves de IMOU avisa de que está pendiente", async () => {
+test("sin túnel al Mac avisa de que está pendiente", async () => {
   const r = await pide(env(), "/api/camaras", { headers: { Cookie: await cookie(env()) } });
   assert.deepEqual(await r.json(), { pendiente: true, camaras: [] });
 });
-test("lista cámaras, firma bien y respeta el servidor que indica IMOU", async () => {
-  const e = conImou(); const c = await cookie(e);
-  imou({ accessToken: { accessToken: "T", currentDomain: "https://openapi-sg.easy4ip.com:443" }, "v2/device.detail.page": { deviceList: [
-    { deviceId: "A1", deviceName: "Altar", deviceStatus: "online", channelList: [{ channelId: "0", channelStatus: "online" }] },
-    { deviceId: "B2", deviceName: "Puerta", deviceStatus: "offline", channelList: [{ channelId: "0" }] },
-    { deviceId: "S", deviceName: "Sensor", channelList: [] }] } });
-  const t = await (await pide(e, "/api/camaras", { headers: { Cookie: c } })).text();
-  assert.deepEqual(JSON.parse(t).camaras, [{ id: "A1:0", nombre: "Altar", conectada: true }, { id: "B2:0", nombre: "Puerta", conectada: false }]);
-  assert.doesNotMatch(t, /sss/);
-  assert.match(llamadas[1].url, /^https:\/\/openapi-sg\.easy4ip\.com\//);
-  const { sign, time, nonce } = llamadas[0].b.system;
-  assert.equal(sign, createHash("md5").update(`time:${time},nonce:${nonce},appSecret:sss`).digest("hex"));
+test("lista solo los nombres, nunca las direcciones con clave", async () => {
+  const e = conMac(() => Response.json({ Altar: { producers: [{ url: "rtsp://admin:SECRETA@10.0.0.5" }] }, "Capilla del Santísimo": {}, "rtsp://x": {} }));
+  const t = await (await pide(e, "/api/camaras", { headers: { Cookie: await cookie(e) } })).text();
+  assert.deepEqual(JSON.parse(t), { camaras: ["Altar", "Capilla del Santísimo"] }); assert.doesNotMatch(t, /SECRETA/);
 });
-test("crea la emisión si no existe y elige https en calidad normal", async () => {
-  const e = conImou(); const c = await cookie(e);
-  imou({ getLiveStreamInfo: "LV1002", bindDeviceLive: { streams: [
-    { streamId: 1, hls: "http://x/1" }, { streamId: 0, hls: "https://x/0" }, { streamId: 1, hls: "https://x/1" }] } });
-  assert.deepEqual(await (await ver(e, c, "A1:0")).json(), { video: "https://x/1" });
+test("Mac apagado: lo dice", async () => {
+  for (const f of [() => { throw new Error("sin túnel"); }, () => new Response("", { status: 502 })]) {
+    const e = conMac(f); const r = await pide(e, "/api/camaras", { headers: { Cookie: await cookie(e) } });
+    assert.equal(r.status, 503); const d = await r.json(); assert.equal(d.apagado, true); assert.match(d.error, /apagado/);
+  }
 });
-test("renueva el pase caducado una vez", async () => {
-  const e = conImou(); const c = await cookie(e);
-  imou({ getLiveStreamInfo: ["TK1002", { streams: [{ streamId: 1, hls: "https://x/1" }] }] });
-  assert.equal((await ver(e, c, "A1:0")).status, 200);
-  assert.equal(llamadas.filter((l) => l.ruta === "accessToken").length, 2);
+test("ver pasa la oferta al Mac y devuelve la respuesta", async () => {
+  const e = conMac(() => new Response("respuesta-sdp", { status: 201 }));
+  assert.deepEqual(await (await ver(e, await cookie(e), "Capilla del Santísimo", "oferta-sdp")).json(), { respuesta: "respuesta-sdp" });
+  assert.equal(new URL(llamadas[0].url).searchParams.get("src"), "Capilla del Santísimo");
+  assert.equal(llamadas[0].o.body, "oferta-sdp"); assert.equal(llamadas[0].o.headers["Content-Type"], "application/sdp");
 });
-test("errores en castellano e identificadores no válidos", async () => {
-  const e = conImou(); const c = await cookie(e);
-  imou({ getLiveStreamInfo: "DV1007" });
-  const r = await ver(e, c, "A1:0"); assert.equal(r.status, 502); assert.match((await r.json()).error, /desconectada/);
-  assert.equal((await ver(e, c, "../x")).status, 400);
+test("no deja pasar orígenes inventados", async () => {
+  const e = conMac(() => new Response("x")); const c = await cookie(e);
+  for (const n of ["rtsp://1.2.3.4/x", "exec:ls", "../api", "", null, "a".repeat(41)]) assert.equal((await ver(e, c, n)).status, 400);
+  assert.equal(llamadas.length, 0);
+});
+test("cámara que no responde", async () => {
+  const e = conMac(() => new Response("", { status: 500 }));
+  const r = await ver(e, await cookie(e), "Altar"); assert.equal(r.status, 502); assert.match((await r.json()).error, /no responde/);
+});
+test("servidores de conexión con y sin TURN", async () => {
+  const ice = async (e) => (await (await pide(e, "/api/camaras/ice", { method: "POST", headers: { Cookie: await cookie(e) } })).json()).iceServers;
+  assert.match((await ice(conMac(() => 0)))[0].urls[0], /^stun:/);
+  const real = globalThis.fetch;
+  try {
+    const claves = { TURN_KEY_ID: "k", TURN_KEY_API_TOKEN: "t" };
+    globalThis.fetch = async () => Response.json({ iceServers: [{ urls: ["turn:x"] }] }, { status: 201 });
+    assert.equal((await ice(conMac(() => 0, claves)))[0].urls[0], "turn:x");
+    globalThis.fetch = async () => new Response("", { status: 500 });
+    assert.match((await ice(conMac(() => 0, claves)))[0].urls[0], /^stun:/);
+  } finally { globalThis.fetch = real; }
 });

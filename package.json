@@ -3,11 +3,9 @@
   "private": true,
   "type": "module",
   "scripts": {
-    "postinstall": "cp node_modules/hls.js/dist/hls.light.min.js public/hls.min.js",
     "test": "node --test",
     "dev": "wrangler dev",
     "deploy": "wrangler deploy"
   },
-  "dependencies": { "hls.js": "1.7.5" },
   "devDependencies": { "wrangler": "4.177.0" }
 }

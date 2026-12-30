@@ -10,8 +10,8 @@
   // La contraseña se comprueba antes de servir cualquier archivo.
   "assets": { "directory": "./public", "binding": "ASSETS", "run_worker_first": true },
   // Máximo 5 intentos de contraseña por minuto y conexión.
-  "ratelimits": [{ "name": "INTENTOS", "namespace_id": "7301", "simple": { "limit": 5, "period": 60 } }],
-  // Servidor de IMOU para cuentas europeas.
-  "vars": { "IMOU_HOST": "openapi-fk.easy4ip.com" }
-  // Secretos (nunca en este archivo): CLAVE_OMNIA, SECRETO_SESION, IMOU_APP_ID, IMOU_APP_SECRET
+  "ratelimits": [{ "name": "INTENTOS", "namespace_id": "7301", "simple": { "limit": 5, "period": 60 } }]
+  // Túnel privado al Mac mini. Se añade al crear el servicio (ver README); sin él, las cámaras salen como "próximamente":
+  // "vpc_services": [{ "binding": "MAC", "service_id": "..." }]
+  // Secretos (nunca en este archivo): CLAVE_OMNIA, SECRETO_SESION, TURN_KEY_ID, TURN_KEY_API_TOKEN
 }
