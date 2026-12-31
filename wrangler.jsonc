@@ -13,5 +13,5 @@
   "ratelimits": [{ "name": "INTENTOS", "namespace_id": "7301", "simple": { "limit": 5, "period": 60 } }],
   // Túnel privado al Mac mini (servicio de Workers VPC). El identificador no es secreto.
   "vpc_services": [{ "binding": "MAC", "service_id": "01a2c6f5-1b46-7f92-b0a6-54e3bf285df3" }]
-  // Secretos (nunca en este archivo): CLAVE_OMNIA, SECRETO_SESION, TURN_KEY_ID, TURN_KEY_API_TOKEN
+  // Secretos (nunca en este archivo): CLAVE_OMNIA, SECRETO_SESION, TURN_KEY_ID, TURN_KEY_API_TOKEN, MISAS_URL, MISAS_CLAVE
 }

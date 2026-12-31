@@ -1,5 +1,6 @@
 import { claveCorrecta, configurada, cookieBorrada, cookieNueva, sesionValida } from "./sesion.js";
 import { MacApagado, conectar, listarCamaras, nombreValido, servidoresIce } from "./mac.js";
+import { misas } from "./misas.js";
 import { paginaEntrada } from "./entrada.js";
 
 const PUBLICOS = new Set(["/logo.png", "/favicon.png", "/apple-touch-icon.png"]);
@@ -54,6 +55,7 @@ async function atender(request, env) {
   if (!(await sesionValida(env, request))) {
     return ruta.startsWith("/api/") ? json({ error: "Hay que entrar con la contraseña." }, 401) : entrada(401);
   }
+  if (ruta === "/api/misas") return misas(request, env);
   if (ruta.startsWith("/api/")) return camaras(request, env, ruta);
   return env.ASSETS.fetch(request);
 }

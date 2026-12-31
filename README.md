@@ -15,6 +15,7 @@ Se guardan en Cloudflare (Workers → omnia → Settings → Variables and Secre
 | `CLAVE_OMNIA` | La contraseña de entrada. Al cambiarla se cierran todas las sesiones. |
 | `SECRETO_SESION` | Texto aleatorio largo (`openssl rand -hex 32`). |
 | `TURN_KEY_ID`, `TURN_KEY_API_TOKEN` | Opcional. Claves de Cloudflare Realtime TURN, para redes móviles que no permiten conexión directa. |
+| `MISAS_URL`, `MISAS_CLAVE` | Dirección (`/exec`) y clave del script de Google de Misas. |
 
 Sin `CLAVE_OMNIA` o `SECRETO_SESION`, la web queda cerrada.
 
@@ -37,6 +38,19 @@ En el Mac hacen falta:
 - **cloudflared**, con un túnel sin dirección pública, y un servicio de Workers VPC que apunte a `127.0.0.1:1984`. Su identificador va en `vpc_services` de `wrangler.jsonc`, con el nombre `MAC`.
 
 Cada vídeo se para a los 30 minutos (`MINUTOS` en `public/camaras.js`) para no ocupar la conexión de la parroquia.
+
+## Misas
+
+Navegador → Omnia → script de Google → calendario «Misas y confesiones». El script crea las misas con 90 días de antelación, con sus confesiones, y recoge lo que se cambie desde el móvil. **Las intenciones llevan nombres: están solo en una hoja privada de Google, nunca en este repositorio.**
+
+Instalación, una sola vez, con la cuenta sansebastianmartir@gmail.com:
+
+1. En https://script.google.com, **Nuevo proyecto**. Borra lo que haya, pega `google/misas.gs` y guarda.
+2. Elige la función **configurar**, pulsa **Ejecutar** y acepta los permisos. Copia las citas «INTENCIONES n» del calendario principal, sin tocarlas, y crea la hoja «Misas · intenciones mensuales y clave».
+3. **Implementar → Nueva implementación → Aplicación web**. Ejecutar como: **Yo**. Acceso: **Cualquier usuario**. Copia la dirección que acaba en `/exec`.
+4. Guarda en Cloudflare los secretos `MISAS_URL` (esa dirección) y `MISAS_CLAVE` (pestaña **Panel** de la hoja).
+
+`public/misas/nucleo.js` y el bloque «NÚCLEO» de `google/misas.gs` deben ser idénticos. `public/misas/liturgia.json` sale, para 2027, del Calendario litúrgico-pastoral de la CEE con el propio de Madrid; 2028 es provisional. Cada día es `[nombre, color, grado, [memorias libres], 1 si la misa de tarde es de víspera]`. El script lo lee de este repositorio.
 
 ## Probar y publicar
 

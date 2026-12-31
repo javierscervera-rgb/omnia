@@ -92,3 +92,25 @@ test("servidores de conexión con y sin TURN", async () => {
     assert.match((await ice(conMac(() => 0, claves))).iceServers[0].urls[0], /^stun:/);
   } finally { globalThis.fetch = real; }
 });
+
+test("misas: pide sesión, avisa si falta conectar y no enseña la clave", async () => {
+  const datos = { MISAS_URL: "https://script.google.com/macros/s/x/exec", MISAS_CLAVE: "clave-google" };
+  const pideMisas = async (e, cuerpo, c) => pide(e, "/api/misas", { method: "POST", headers: { Cookie: c ?? await cookie(e) }, body: cuerpo });
+  assert.equal((await pideMisas(env(datos), "{}", "x=1")).status, 401);
+  const falta = await pideMisas(env(), '{"accion":"estado"}'); assert.equal(falta.status, 503); assert.match((await falta.json()).error, /Falta conectar/);
+  assert.equal((await pideMisas(env({ ...datos, MISAS_URL: "https://malo.example/" }), '{"accion":"estado"}')).status, 503);
+  const real = globalThis.fetch; let envio;
+  try {
+    globalThis.fetch = async (u, o) => { envio = JSON.parse(o.body); return Response.json({ ok: true, misas: [] }); };
+    for (const mal of ["no", "null", "{}", JSON.stringify({ accion: "x".repeat(70000) })]) assert.equal((await pideMisas(env(datos), mal)).status, 400);
+    const t = await (await pideMisas(env(datos), '{"accion":"misas","clave":"otra"}')).text();
+    assert.equal(envio.clave, "clave-google"); assert.doesNotMatch(t, /clave-google/);
+    globalThis.fetch = async () => new Response("<html>", { status: 500 });
+    assert.equal((await pideMisas(env(datos), '{"accion":"misas"}')).status, 502);
+  } finally { globalThis.fetch = real; }
+});
+test("misas: las reglas de la página y del script de Google son las mismas", async () => {
+  const { readFile } = await import("node:fs/promises");
+  const [n, g] = await Promise.all(["../public/misas/nucleo.js", "../google/misas.gs"].map((f) => readFile(new URL(f, import.meta.url), "utf8")));
+  assert.ok(g.includes(n));
+});
