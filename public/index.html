@@ -28,13 +28,22 @@
   h1 span{color:var(--oro)}
   header p{margin:0;opacity:.85}
   main{width:100%;max-width:1040px;margin:-2rem auto 0;padding:0 1.25rem 3rem;flex:1}
-  .rejilla{display:grid;grid-template-columns:repeat(auto-fill,minmax(250px,1fr));gap:1rem;list-style:none;padding:0;margin:0}
+  .rejilla{display:grid;grid-template-columns:repeat(12,1fr);gap:1rem;list-style:none;padding:0;margin:0}
+  .rejilla li{grid-column:span 3;min-width:0}
+  .rejilla li.destacada{grid-column:span 4}
   .rejilla a{display:flex;gap:1rem;align-items:flex-start;height:100%;padding:1.25rem;background:var(--tarjeta);border:1px solid var(--linea);border-radius:var(--radio);box-shadow:var(--sombra);color:inherit;text-decoration:none;transition:transform .15s,border-color .15s}
   .rejilla a:hover,.rejilla a:focus-visible{transform:translateY(-3px);border-color:var(--oro);outline:none}
   .icono{flex:none;width:48px;height:48px;border-radius:14px;display:grid;place-items:center;background:var(--granate);color:#fff}
   .icono svg{width:26px;height:26px}
   h2{font-family:var(--serif);font-size:1.25rem;margin:.1rem 0 .25rem}
   .rejilla p{margin:0;color:var(--gris);font-size:.93rem;line-height:1.4}
+  /* Las más importantes: tarjeta granate con icono dorado */
+  .destacada a{background:var(--granate);border-color:var(--oro);color:#fff;padding:1.5rem 1.25rem}
+  .destacada a:hover,.destacada a:focus-visible{border-color:#fff}
+  .destacada .icono{background:var(--oro);color:#2b0002}
+  .destacada h2{font-size:1.5rem}
+  .rejilla .destacada p{color:#f3e3e0}
+  .rejilla a:focus-visible{outline:3px solid var(--oro);outline-offset:2px}
   .pronto{opacity:.55;pointer-events:none}
   .pronto h2::after{content:" · próximamente";font-family:var(--sans);font-size:.75rem;color:var(--oro);font-weight:600}
   /* En directo: vistas reducidas de la pantalla de la entrada y del kiosco */
@@ -57,10 +66,34 @@
   .grande .hueco{flex:1;min-height:0;display:flex}
   .grande p,.grande .tapa{display:none}
   .grande .botones button,.grande .botones a{border-color:#6b5f5d}
+  @media (max-width:960px){
+    .rejilla li{grid-column:span 6}
+  }
   @media (max-width:760px){
+    /* En el móvil, las siete pastillas caben en la primera pantalla */
+    header{padding:.9rem 1rem 2.1rem}
+    header img{width:44px;height:44px;padding:3px}
+    h1{font-size:1.9rem;margin:.1rem 0 0}
+    header p{display:none}
+    main{margin-top:-1.25rem;padding:0 1rem 2.5rem}
+    .rejilla{gap:.55rem}
+    .rejilla li.destacada{grid-column:1/-1}
+    .rejilla a{align-items:center;gap:.7rem;padding:.55rem .7rem;border-radius:14px}
+    .destacada a{padding:.65rem .85rem}
+    .icono{width:36px;height:36px;border-radius:10px}
+    .icono svg{width:20px;height:20px}
+    .rejilla h2{font-size:1.02rem;margin:0}
+    .rejilla .destacada h2{font-size:1.2rem}
+    .rejilla p{display:none}
+    .rejilla .destacada p{display:block;font-size:.8rem;line-height:1.25}
     .vistas{flex-direction:column}
     .vista{width:100%;flex:none!important}
     .vista:not(.grande) .marco.vertical{max-width:240px;margin:0 auto}
+  }
+  @media (max-width:360px){
+    .rejilla li:not(.destacada) a{gap:.5rem;padding:.5rem}
+    .rejilla li:not(.destacada) .icono{width:28px;height:28px;border-radius:8px}
+    .rejilla li:not(.destacada) h2{font-size:.93rem}
   }
   /* Cámaras de la iglesia */
   .nota{margin:0 0 1rem;color:var(--gris);font-size:.93rem}
@@ -104,21 +137,22 @@
 <script>
   // Para añadir o cambiar una herramienta, edita esta lista.
   // Si "url" está vacío, la tarjeta aparece como "próximamente".
+  // Salen en este orden; "destacada: true" las muestra en granate y más grandes.
   const HERRAMIENTAS = [
     { nombre: "Misas", url: "/misas/",
-      texto: "Quién celebra y confiesa, liturgia e intenciones de cada misa.", icono: "calendario" },
-    { nombre: "Cancionero", url: "https://cancionero.sansebastianmartir.es/",
-      texto: "Canciones con acordes para misas y celebraciones.", icono: "musica" },
-    { nombre: "Certificados", url: "https://certificados.herramientasacerdotal.es/",
-      texto: "Partidas y certificados parroquiales.", icono: "documento" },
-    { nombre: "Catequesis", url: "https://catequesis.sansebastianmartir.es/",
-      texto: "Sesiones, materiales y oratorios de catequesis.", icono: "libro" },
+      texto: "Quién celebra y confiesa, liturgia e intenciones de cada misa.", icono: "calendario", destacada: true },
     { nombre: "Promultis", url: "https://promultis.sansebastianmartir.es/",
-      texto: "Acceso a Promultis.", icono: "pantalla" },
-    { nombre: "Cucharillas", url: "https://cucharillas.es/",
-      texto: "Comunidad, agenda y devocionario de Cucharillas.", icono: "cuchara" },
+      texto: "Acceso a Promultis.", icono: "pantalla", destacada: true },
+    { nombre: "Certificados", url: "https://certificados.herramientasacerdotal.es/",
+      texto: "Partidas y certificados parroquiales.", icono: "documento", destacada: true },
     { nombre: "Herramientas", url: "https://herramientasacerdotal.es/",
       texto: "Biblia, misal, homilías, epacta y más.", icono: "herramienta" },
+    { nombre: "Cancionero", url: "https://cancionero.sansebastianmartir.es/",
+      texto: "Canciones con acordes para misas y celebraciones.", icono: "musica" },
+    { nombre: "Catequesis", url: "https://catequesis.sansebastianmartir.es/",
+      texto: "Sesiones, materiales y oratorios de catequesis.", icono: "libro" },
+    { nombre: "Cucharillas", url: "https://cucharillas.es/",
+      texto: "Comunidad, agenda y devocionario de Cucharillas.", icono: "cuchara" },
   ];
 
   // Vistas en directo de webs publicadas. "ancho" y "alto" son el tamaño al que se dibuja
@@ -145,6 +179,7 @@
   const rejilla = document.getElementById("rejilla");
   for (const h of HERRAMIENTAS) {
     const li = document.createElement("li");
+    if (h.destacada) li.className = "destacada";
     const a = document.createElement("a");
     if (h.url) a.href = h.url; else a.className = "pronto";
     a.innerHTML = `<span class="icono"><svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="1.8" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true">${ICONOS[h.icono]}</svg></span><span><h2></h2><p></p></span>`;
