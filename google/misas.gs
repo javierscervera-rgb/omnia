@@ -330,8 +330,10 @@ function importarIntenciones_() {
 }
 
 /* ------------------------------------------------------------------ crear misas */
+/* Intención puntual habitual: la misa por el pueblo, los domingos a las 12:30 */
+function puntualDe_(f, h) { return diaSemana(f) === 0 && h === '12:30' ? 'PRO POPULO' : ''; }
 function datosDefecto_(f, x, plan, aj, ints) {
-  return { celebra: x.celebra, liturgia: liturgiaDe(f, x.h, aj, liturgia_()), mensual: mensualDe(f, turnoDe(x.h, plan, aj), ints), puntual: '', nota: '' };
+  return { celebra: x.celebra, liturgia: liturgiaDe(f, x.h, aj, liturgia_()), mensual: mensualDe(f, turnoDe(x.h, plan, aj), ints), puntual: puntualDe_(f, x.h), nota: '' };
 }
 function creaMisa_(f, h, dur, d) {
   var ini = fecha_(f, h), fin = new Date(ini.getTime() + dur * 60000);
@@ -407,7 +409,7 @@ function rehaceDia_(f, aj0, aj1, ints) {
     var m = ms.filter(function (x) { return x.h === o.h; })[0], j = destino(i), n = p1[j];
     if (j >= 0) usadas[j] = 1;
     if (!m) return; // la quitaron o la movieron a mano
-    var intacta = m.celebra === i0[i].celebra && m.liturgia === i0[i].liturgia && m.mensual === i0[i].mensual && !m.puntual && !m.nota && !m.funeral;
+    var intacta = m.celebra === i0[i].celebra && m.liturgia === i0[i].liturgia && m.mensual === i0[i].mensual && m.puntual === i0[i].puntual && !m.nota && !m.funeral;
     if (!n) { if (intacta) borraMisa_(m.ev); return; }
     var d = { funeral: m.funeral };
     ['celebra', 'liturgia', 'mensual', 'puntual', 'nota'].forEach(function (k) { d[k] = m[k] === i0[i][k] ? i1[j][k] : m[k]; });
@@ -491,6 +493,7 @@ function confesorEn_(conf) {
 function sincronizar_(ms) {
   var t0 = Date.now(), p = props_(), de = hoy_(), a = p.getProperty('HASTA') || de, evs = eventos_(sumaDias(de, -1), sumaDias(a, 30)), confs = {}, ids = {};
   var aj = ajustes_(), alarga = !p.getProperty('VISPERAS'); // una sola vez: las vísperas creadas con la duración de diario
+  var pueblo = !p.getProperty('PRO_POPULO'); // una sola vez: las misas creadas antes de tener intención puntual habitual
   evs.forEach(function (ev) { ids[ev.getId()] = 1; });
   evs.forEach(function (ev) { var et = etiqueta_(ev); if (et && et.k === 'conf') confs[ev.getId()] = { ev: ev, m: et.m }; });
   for (var i = 0; i < evs.length; i++) {
@@ -499,9 +502,11 @@ function sincronizar_(ms) {
     if (!esMisa_(ev, et) || diaDe_(ev.getStartTime()) < de) continue;
     var c = et && et.i === ev.getId() && et.c ? (confs[et.c] ? confs[et.c].ev : vivo_(et.c)) : null, m = leeMisa_(ev);
     if (alarga) alargaVispera_(m, aj);
+    if (pueblo && !m.puntual && !m.funeral) m.puntual = puntualDe_(m.f, m.h);
     sincMisa_(ev, m, c);
   }
   if (alarga) p.setProperty('VISPERAS', '1');
+  if (pueblo) p.setProperty('PRO_POPULO', '1');
   Object.keys(confs).forEach(function (k) { // confesiones cuya misa se ha borrado
     var c = confs[k];
     if (diaDe_(c.ev.getStartTime()) >= de && !ids[c.m] && !vivo_(c.m)) c.ev.deleteEvent();

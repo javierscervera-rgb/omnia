@@ -269,7 +269,7 @@ function dosPasos(texto, seguro, fn) {
 var TIPOS = [['difuntos', 'Difuntos'], ['familia', 'Difuntos de familia'], ['otras', 'Otra']];
 var PREF = { difuntos: 'Dftos. ', familia: 'Dftos. de la familia ', otras: '' };
 function ponPrefijo(inp, tipo) {
-  var t = inp.value.replace(/^dft[oa]s?\.\s*(de la familia\s*|familia\s*|fam\.\s*)?/i, '');
+  var t = inp.value.replace(/^pro populo$/i, '').replace(/^dft[oa]s?\.\s*(de la familia\s*|familia\s*|fam\.\s*)?/i, '');
   inp.value = PREF[tipo] + t; inp.focus();
 }
 function selSacerdote(v, antes, despues) {
@@ -307,8 +307,12 @@ function abreMisa(m) {
   var pun = el('input', { value: m.puntual.split('\n').join(', '), placeholder: 'Ej.: Dfto. Antonio' });
   var punC = campo('Intención puntual', pun, 'Solo para esta misa. Sale también en el título de la cita. Con «Funeral», el título empieza por «Funeral» en vez de «Sta. Misa».');
   var fun = el('button', { type: 'button', class: 'chip', 'aria-pressed': String(!!m.funeral), on: { click: function () { fun.setAttribute('aria-pressed', String(!esFun())); } } }, 'Funeral');
+  function ponPueblo() { // lo añade o, si ya está, lo quita
+    var l = pun.value.split(',').map(function (x) { return x.trim(); }).filter(Boolean), r = l.filter(function (x) { return !/^pro populo$/i.test(x); });
+    pun.value = (r.length < l.length ? r : ['PRO POPULO'].concat(l)).join(', ');
+  }
   function esFun() { return fun.getAttribute('aria-pressed') === 'true'; }
-  punC.insertBefore(el('div', { class: 'chips' }, TIPOS.map(function (t) { return el('button', { type: 'button', class: 'chip', on: { click: function () { ponPrefijo(pun, t[0]); } } }, t[1]); }), fun), pun);
+  punC.insertBefore(el('div', { class: 'chips' }, TIPOS.map(function (t) { return el('button', { type: 'button', class: 'chip', on: { click: function () { ponPrefijo(pun, t[0]); } } }, t[1]); }), fun, el('button', { type: 'button', class: 'chip', on: { click: ponPueblo } }, 'PRO POPULO')), pun);
   var men = el('textarea', { value: m.mensual }), nota = el('textarea', { value: m.nota });
   abre(nueva ? 'Nueva misa' : fechaLarga(m.f), [
     campo("Día", fecha),
