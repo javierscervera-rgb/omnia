@@ -5,6 +5,7 @@ var DEMO = !URL_API;
 var DS = ['domingo', 'lunes', 'martes', 'miércoles', 'jueves', 'viernes', 'sábado'];
 var $ = function (id) { return document.getElementById(id); };
 var S = { lit: {}, aj: null, ints: [], misas: [], lunes: '', vista: 'misas', filtro: 'todas', cal: '', hasta: '' };
+var B = { aj: null, ints: [], misas: [], lunes: '' }; // lo último que ha dicho Google; S es eso más los cambios sin guardar
 var HOY = new Intl.DateTimeFormat('sv-SE', { timeZone: 'Europe/Madrid', dateStyle: 'short' }).format(new Date());
 
 /* ---------- utilidades ---------- */
@@ -30,13 +31,16 @@ function aviso(t) {
 }
 function lunesDe(f) { return sumaDias(f, -((diaSemana(f) + 6) % 7)); }
 function fechaLarga(f) { return mayus(DS[diaSemana(f)]) + ' ' + Number(f.slice(8)) + ' de ' + MESES[Number(f.slice(5, 7)) - 1]; }
+/* color de cada sacerdote */
+function punto(n) { n = normSacerdote(n); return n === POR_DET ? '' : n === 'don Javier' ? '🟡 ' : n === 'don Gonzalo' ? '🟢 ' : '🔵 '; }
+function nombre(n) { return punto(n) + mayus(n); }
 function clon(o) { return JSON.parse(JSON.stringify(o)); }
 
 /* ---------- datos ---------- */
 function api(accion, d) {
   if (DEMO) return new Promise(function (ok, no) { setTimeout(function () { try { ok(clon(demo[accion](d || {}))); } catch (e) { no(e); } }, 120); });
-  return fetch(URL_API, { method: 'POST', headers: { 'Content-Type': 'application/json' }, body: JSON.stringify(Object.assign({ accion: accion }, d)) })
-    .then(function (r) { if (r.status === 401) { location.href = '/'; return new Promise(function () {}); } return r.json(); }, function () { throw new Error('No hay conexión. Inténtalo otra vez.'); })
+  return fetch(URL_API, { method: 'POST', headers: { 'Content-Type': 'application/json' }, body: JSON.stringify(Object.assign({ accion: accion }, d)), keepalive: true })
+    .then(function (r) { if (r.status === 401) { location.href = '/'; return new Promise(function () {}); } return r.json(); }, function () { throw new Error('No hay conexión.'); })
     .then(function (r) { if (!r.ok) throw new Error(r.error || 'No se ha podido guardar.'); return r; });
 }
 /* Versión de prueba: mismas reglas, datos inventados, todo en memoria */
@@ -58,61 +62,183 @@ var demo = (function () {
     guardar: function (d) {
       var m = clon(d.misa); m.id = m.id || 'm' + (++n); m.celebra = normSacerdote(m.celebra);
       m.confiesa = m.conf === false ? '' : m.confiesa || confesorDe(m.celebra);
-      ms = todas().filter(function (x) { return x.id !== m.id; }).concat(m); return {};
+      ms = todas().filter(function (x) { return x.id !== m.id; }).concat(m); return { id: m.id };
     },
     borrar: function (d) { ms = todas().filter(function (x) { return x.id !== d.id; }); return {}; },
     dia: function (d) { if (d.tipo) aj.dias[d.fecha] = d.tipo; else delete aj.dias[d.fecha]; ms = todas().filter(function (x) { return x.f !== d.fecha; }).concat(dia(d.fecha, aj)); return {}; },
     intencion: function (d) {
       var antes = clon(ints), x = d.item;
       if (d.borrar) ints = ints.filter(function (i) { return i.id !== x.id; });
-      else { x = clon(x); x.id = x.id || 'i' + Date.now(); ints = ints.filter(function (i) { return i.id !== x.id; }).concat(x); }
+      else ints = ponInt(ints, clon(x));
       todas().forEach(function (m) { var p = planDia(m.f, aj), t = turnoDe(m.h, p, aj); if (t && m.mensual === mensualDe(m.f, t, antes)) m.mensual = mensualDe(m.f, t, ints); });
       return { intenciones: ints };
     },
-    ajustes: function (d) { Object.assign(aj, d.ajustes); ms = null; return { ajustes: aj }; }
+    ajustes: function (d) { Object.assign(aj, clon(d.ajustes)); ms = null; return { ajustes: aj }; }
   };
 })();
+
+/* ---------- cambios que se guardan en segundo plano ----------
+   Cada cambio se ve al momento y espera su turno en «cola». Lo que falla se queda a la vista hasta reintentarlo o descartarlo. */
+var cola = [], activo = null, ids = {}, rev = 0, tCola;
+function idNuevo(p) { return p + Math.random().toString(16).slice(2, 10); }
+function ponInt(l, x) { var i = l.findIndex(function (y) { return y.id === x.id; }); return i < 0 ? l.concat(x) : l.map(function (y, j) { return j === i ? x : y; }); }
+var APLICA = {
+  guardar: function (st, op) {
+    var m = st.misas.filter(function (x) { return x.id === op.id; })[0];
+    if (m) Object.assign(m, op.cambia); else st.misas.push(clon(op.m));
+  },
+  borrar: function (st, op) { st.misas = st.misas.filter(function (x) { return x.id !== op.id; }); },
+  dia: function (st, op) { if (op.d.tipo) st.aj.dias[op.d.fecha] = op.d.tipo; else delete st.aj.dias[op.d.fecha]; },
+  intencion: function (st, op) {
+    var antes = st.ints, x = op.d.item;
+    st.ints = op.d.borrar ? antes.filter(function (i) { return i.id !== x.id; }) : ponInt(antes, clon(x));
+    st.misas.forEach(function (m) {
+      var t = m.f >= HOY && turnoDe(m.h, planDia(m.f, st.aj), st.aj);
+      if (t && m.mensual === mensualDe(m.f, t, antes)) m.mensual = mensualDe(m.f, t, st.ints);
+    });
+  },
+  ajustes: function (st, op) { Object.assign(st.aj, clon(op.d.ajustes)); }
+};
+/* Vuelve a calcular lo que se ve y repinta solo lo que haya cambiado */
+function rehaz() {
+  var st = clon(B), ints = JSON.stringify(S.ints);
+  cola.forEach(function (op) { APLICA[op.accion](st, op); });
+  S.aj = st.aj; S.ints = st.ints; S.misas = st.misas;
+  pintaDias(); pintaCola();
+  if (S.vista === 'int' && JSON.stringify(S.ints) !== ints) pintaInts();
+}
+function encola(op) { op.estado = 'espera'; op.n = 0; cola.push(op); rehaz(); corre(); }
+function guardaMisa(m, cambia) {
+  if (!Object.keys(cambia).length) return;
+  var id = ids[m.id] || m.id, op = id && cola.filter(function (o) { return o.accion === 'guardar' && o.id === id && o.estado !== 'envia'; })[0];
+  if (op) { Object.assign(op.m, cambia); Object.assign(op.cambia, cambia); op.estado = 'espera'; op.n = 0; rehaz(); return corre(); }
+  m = Object.assign(clon(S.misas.filter(function (x) { return x.id === id; })[0] || m), cambia);
+  var nueva = !id; m.id = id || idNuevo('nueva');
+  encola({ accion: 'guardar', id: m.id, m: m, cambia: clon(cambia), nueva: nueva });
+}
+function quitaMisa(m) {
+  var id = ids[m.id] || m.id, esta = function (o) { return o.id === id && o.estado !== 'envia'; }, sinCrear = cola.some(function (o) { return esta(o) && o.nueva; });
+  cola = cola.filter(function (o) { return !esta(o); });
+  if (sinCrear) { rehaz(); return cargaSemana(true); }
+  encola({ accion: 'borrar', id: id });
+}
+function envia(op) {
+  if (op.accion === 'borrar') return /^nueva/.test(op.id) ? Promise.reject(new Error('Esa misa no se llegó a crear.')) : api('borrar', { id: op.id });
+  if (op.accion !== 'guardar') return api(op.accion, op.d);
+  var d = clon(op.m);
+  if (op.nueva) delete d.id;
+  if (!d.conf || d.confiesa === confesorDe(d.celebra)) d.confiesa = ''; // vacío: el automático
+  function va() { op.dudosa = true; return api('guardar', { misa: d }); }
+  if (!op.nueva || !op.dudosa) return va();
+  // un intento anterior pudo llegar a Google aunque no contestara: se mira antes de crearla otra vez
+  return api('misas', { desde: d.f, hasta: d.f }).then(function (r) {
+    return r.misas.filter(function (x) { return x.h === d.h && x.celebra === d.celebra && x.puntual === d.puntual; })[0] || va();
+  });
+}
+function corre() {
+  if (activo) return;
+  var op = activo = cola.filter(function (o) { return o.estado === 'espera'; })[0];
+  if (!op) return;
+  op.estado = 'envia'; pintaCola();
+  envia(op).then(function (r) {
+    if (op.nueva) {
+      ids[op.id] = r.id;
+      cola.forEach(function (o) { if (o !== op && o.id === op.id) { o.id = r.id; if (o.m) o.m.id = r.id; } });
+      op.id = op.m.id = r.id;
+    }
+    APLICA[op.accion](B, op);
+    if (r.intenciones) B.ints = r.intenciones;
+    if (r.ajustes) { B.aj = r.ajustes; B.aj.dias = B.aj.dias || {}; }
+    cola.splice(cola.indexOf(op), 1);
+    if (op.hecho) aviso(op.hecho);
+  }, function (e) {
+    // Google ocupado o sin conexión: se insiste solo
+    if (op.n < 6 && /No hay conexión|no responde|se está actualizando/.test(e.message)) { op.n++; op.estado = 'espera'; pintaCola(); return new Promise(function (ok) { setTimeout(ok, 3000); }); }
+    op.estado = 'error'; op.error = e.message;
+  }).then(function () {
+    rev++; activo = null; rehaz(); corre();
+    if (!activo) cargaSemana(true);
+  });
+}
+function pintaCola() {
+  var c = $('cola'), mal = cola.filter(function (o) { return o.estado === 'error'; }), n = cola.length - mal.length, antes = c.dataset.e;
+  var e = mal.length ? 'mal' : n ? 'va' : antes === 'va' || antes === 'mal' ? 'ya' : antes || '';
+  c.dataset.e = e; clearTimeout(tCola);
+  if (e === 'mal') c.replaceChildren(el('span', {}, (mal.length > 1 ? mal.length + ' cambios sin guardar. ' : 'Un cambio sin guardar. ') + mal[0].error),
+    el('button', { type: 'button', class: 'b', on: { click: function () { mal.forEach(function (o) { o.estado = 'espera'; o.n = 0; }); pintaCola(); corre(); } } }, 'Reintentar'),
+    el('button', { type: 'button', class: 'b', on: { click: function () { cola = cola.filter(function (o) { return o.estado !== 'error'; }); rehaz(); cargaSemana(true); } } }, 'Descartar'));
+  else c.textContent = e === 'va' ? (n > 1 ? 'Guardando ' + n + ' cambios…' : 'Guardando…') : e === 'ya' ? 'Guardado' : '';
+  c.hidden = !e;
+  if (e === 'ya') tCola = setTimeout(function () { c.dataset.e = ''; c.hidden = true; }, 2500);
+}
+window.addEventListener('beforeunload', function (e) { if (cola.length) { e.preventDefault(); e.returnValue = ''; } });
 
 /* ---------- misas ---------- */
 var pide = 0;
 function cargaSemana(callado) {
-  var a = S.lunes, b = sumaDias(a, 6), k = ++pide;
+  var a = S.lunes, b = sumaDias(a, 6), k = ++pide, r0 = rev;
   $('rango').textContent = rango(a, b);
   if (!callado) $('dias').classList.add('carga');
   return api('misas', { desde: a, hasta: b }).then(function (r) {
     if (k !== pide) return;
-    S.misas = r.misas; pintaDias();
-  }).catch(function (e) { if (k === pide) aviso(e.message); }).finally(function () { if (k === pide) $('dias').classList.remove('carga'); });
+    if (rev !== r0) return cargaSemana(callado); // se ha guardado algo mientras tanto
+    B.misas = r.misas; B.lunes = a; rehaz();
+  }).catch(function (e) { if (k === pide && !callado) aviso(e.message); }).finally(function () { if (k === pide) $('dias').classList.remove('carga'); });
 }
 function rango(a, b) {
   var m = function (f) { return MESES[Number(f.slice(5, 7)) - 1].slice(0, 3); };
   return Number(a.slice(8)) + (a.slice(5, 7) === b.slice(5, 7) ? '' : ' ' + m(a)) + ' – ' + Number(b.slice(8)) + ' ' + m(b) + ' ' + b.slice(0, 4);
 }
 function pintaDias() {
-  var c = $('dias'); c.textContent = '';
-  for (var i = 0; i < 7; i++) c.append(pintaDia(sumaDias(S.lunes, i)));
+  if (!B.lunes) return;
+  var c = $('dias'), act = document.activeElement, k = act && c.contains(act) && act.dataset.k;
+  for (var i = 0; i < 7; i++) {
+    var f = sumaDias(B.lunes, i), ms = S.misas.filter(function (m) { return m.f === f; }).sort(function (a, b) { return a.h < b.h ? -1 : 1; });
+    var cambiando = cola.some(function (o) { return o.accion === 'dia' && o.d.fecha === f && o.estado !== 'error'; });
+    var firma = JSON.stringify([f, ms, tipoDia(f, S.aj), cambiando, S.hasta]), viejo = c.children[i];
+    if (viejo && viejo.dataset.firma === firma) continue;
+    var n = pintaDia(f, ms, cambiando); n.dataset.firma = firma;
+    if (viejo) viejo.replaceWith(n); else c.append(n);
+  }
+  if (k && !c.contains(act)) { var otra = [].filter.call(c.querySelectorAll('[data-k]'), function (x) { return x.dataset.k === k; })[0]; if (otra) otra.focus({ preventScroll: true }); }
 }
-function pintaDia(f) {
-  var l = S.lit[f], t = tipoDia(f, S.aj), ms = S.misas.filter(function (m) { return m.f === f; }).sort(function (a, b) { return a.h < b.h ? -1 : 1; });
+function pintaDia(f, ms, cambiando) {
+  var l = S.lit[f], t = tipoDia(f, S.aj);
   var ul = el('ul', { class: 'lista' }, ms.map(function (m) { return el('li', {}, pintaMisa(m)); }));
   if (!ms.length) ul.append(el('li', { class: 'nada' }, f < HOY ? 'Sin misas guardadas.' : S.hasta && f > S.hasta ? 'Las misas se crean solas con 90 días de antelación.' : esTriduo(f) ? 'Triduo Pascual: añade aquí las celebraciones.' : 'No hay misas este día.'));
   var d = el('article', { class: 'dia' + (f === HOY ? ' hoy' : ''), id: 'd' + f },
     el('div', {}, el('div', { class: 't' },
-      el('h2', {}, el('span', {}, fechaLarga(f)), f === HOY && el('span', { class: 'etq' }, 'Hoy'), t === 'festivo' && diaSemana(f) !== 0 && el('span', { class: 'etq' }, 'Festivo'),
+      el('h2', {}, el('span', {}, fechaLarga(f)), f === HOY && el('span', { class: 'etq' }, 'Hoy'), t === 'festivo' && diaSemana(f) !== 0 && el('span', { class: 'etq' }, 'Festivo'), cambiando && el('span', { class: 'etq' }, 'Cambiando horario…'),
         l && el('small', {}, l[0] + (l[2] && l[2] !== 'domingo' ? ' · ' + l[2] : '')))),
       f >= HOY && el('button', { class: 'b txt', 'aria-label': 'Opciones del ' + fechaLarga(f), on: { click: function () { abreDia(f); } } }, 'Cambiar día')), ul);
   d.style.setProperty('--lit', 'var(--l-' + (l ? l[1] : 'w') + ')');
   return d;
 }
+/* Al cambiar quien celebra, el confesor automático cambia con él */
+function conCelebra(m, c) {
+  var r = { celebra: c };
+  if (m.conf && (m.confiesa === confesorDe(m.celebra) || m.confiesa === c) && m.confiesa !== confesorDe(c)) r.confiesa = confesorDe(c);
+  return r;
+}
 function pintaMisa(m) {
+  function abrir() { abreMisa(m); }
+  function desple(campo, et, v, extra, elige) {
+    var s = selSacerdote(v, null, extra.concat([['otro', 'Otro nombre…']]));
+    s.className = campo; s.dataset.k = m.id + campo; s.setAttribute('aria-label', et + ', misa de las ' + m.h + ' del ' + fechaLarga(m.f));
+    s.addEventListener('change', function () { var x = s.value; if (x !== 'otro') return elige(x); s.value = v; pideNombre(et, elige); });
+    return s;
+  }
   var li = [];
   if (m.puntual) li.push(el('li', { class: 'pun' }, m.puntual.split('\n').join(', ')));
   (m.mensual ? m.mensual.split('\n') : []).forEach(function (x) { li.push(el('li', { class: /\(revisar: /.test(x) ? 'ven' : '' }, x)); });
   if (m.nota) li.push(el('li', {}, 'Nota: ' + m.nota));
-  return el('button', { class: 'misa', on: { click: function () { abreMisa(m); } } },
+  return el('div', { class: 'misa' },
     el('span', { class: 'h' }, m.h, el('small', {}, m.dur + ' min')),
-    el('span', {}, el('b', {}, mayus(m.celebra)), el('span', { class: 'c' }, m.conf ? 'Confiesa ' + m.confiesa : 'Sin confesiones'),
-      li.length ? el('ul', {}, li) : null));
+    el('div', { class: 'q' },
+      desple('cel', 'Celebra', m.celebra, [], function (x) { guardaMisa(m, conCelebra(m, x)); }),
+      el('div', { class: 'c' }, el('span', { 'aria-hidden': 'true' }, 'Confiesa'), desple('con', 'Confiesa', m.conf ? m.confiesa : '-', [['-', 'Sin confesiones']], function (x) { guardaMisa(m, x === '-' ? { conf: false, confiesa: '' } : { conf: true, confiesa: x }); }))),
+    el('button', { type: 'button', class: 'b txt', 'data-k': m.id + 'ed', 'aria-label': 'Editar la misa de las ' + m.h + ' del ' + fechaLarga(m.f), on: { click: abrir } }, 'Editar'),
+    li.length ? el('ul', { on: { click: abrir } }, li) : null);
 }
 
 /* ---------- formularios ---------- */
@@ -124,10 +250,6 @@ function abre(titulo, cuerpo, pie, guardar) {
   $('dC').scrollTop = 0;
 }
 function cierra() { $('dlg').close(); }
-function trabaja(p, hecho) {
-  var bs = [].slice.call($('dP').querySelectorAll('button')); bs.forEach(function (b) { b.disabled = true; });
-  return p.then(function () { cierra(); aviso(hecho); }, function (e) { aviso(e.message); }).finally(function () { bs.forEach(function (b) { b.disabled = false; }); });
-}
 function campo(et, input, ayuda) {
   var id = input.id || (input.id = 'c' + Math.random().toString(36).slice(2, 8));
   return el('div', { class: 'campo' }, el('label', { for: id }, et), input, ayuda && el('p', { class: 'ayuda' }, ayuda));
@@ -150,10 +272,18 @@ function ponPrefijo(inp, tipo) {
   var t = inp.value.replace(/^dft[oa]s?\.\s*(de la familia\s*|familia\s*|fam\.\s*)?/i, '');
   inp.value = PREF[tipo] + t; inp.focus();
 }
-function selSacerdote(v, extra) {
-  var ops = (extra || []).concat(SACERDOTES.map(function (s) { return [s, mayus(s)]; }), [[POR_DET, 'Por determinar']]);
-  if (v && !ops.some(function (o) { return o[0] === v; })) ops.push([v, v]);
+function selSacerdote(v, antes, despues) {
+  var ops = (antes || []).concat(SACERDOTES.map(function (s) { return [s, nombre(s)]; }), [[POR_DET, 'Por determinar']], despues || []);
+  if (v && !ops.some(function (o) { return o[0] === v; })) ops.splice((antes || []).length + SACERDOTES.length, 0, [v, nombre(v)]);
   return el('select', {}, ops.map(function (o) { return el('option', { value: o[0], selected: o[0] === v }, o[1]); }));
+}
+function pideNombre(et, elige) {
+  var n = el('input', { placeholder: 'Ej.: don Antonio' });
+  abre(et, [campo('Nombre', n)], [el('button', { class: 'b pri' }, 'Guardar')], function () {
+    if (!n.value.trim()) return aviso('Escribe el nombre.');
+    cierra(); elige(normSacerdote(n.value));
+  });
+  n.focus();
 }
 
 function abreMisa(m) {
@@ -162,12 +292,12 @@ function abreMisa(m) {
   var durs = [30, 45, 60, 75, 90]; if (durs.indexOf(m.dur) < 0) durs.push(m.dur);
   var dur = el('select', {}, durs.sort(function (a, b) { return a - b; }).map(function (d) { return el('option', { value: d, selected: d === m.dur }, d + ' minutos'); }));
   var nom = el('input', { value: otro ? m.celebra : '', placeholder: 'Nombre (opcional)', 'aria-label': 'Nombre de quien celebra' }); nom.hidden = !otro;
-  var cel = opciones('Celebra', SACERDOTES.map(function (s) { return [s, mayus(s)]; }).concat([['otro', 'Otro']]), otro || m.celebra === POR_DET ? 'otro' : m.celebra, function (v) { nom.hidden = v !== 'otro'; if (v === 'otro') { nom.focus(); } autoTxt(); });
+  var cel = opciones('Celebra', SACERDOTES.map(function (s) { return [s, nombre(s)]; }).concat([['otro', '🔵 Otro']]), otro || m.celebra === POR_DET ? 'otro' : m.celebra, function (v) { nom.hidden = v !== 'otro'; if (v === 'otro') { nom.focus(); } autoTxt(); });
   if (m.celebra === POR_DET) nom.hidden = false;
   cel.n.append(nom); nom.style.marginTop = '8px';
-  function celebra() { return cel.v() === 'otro' ? nom.value.trim() || POR_DET : cel.v(); }
+  function celebra() { return cel.v() === 'otro' ? normSacerdote(nom.value) : cel.v(); }
   var autoAntes = confesorDe(m.celebra), con = selSacerdote(!m.conf && !nueva ? '-' : m.confiesa === autoAntes || nueva ? '' : m.confiesa, [['', ''], ['-', 'No hay confesiones']]);
-  function autoTxt() { con.options[0].textContent = 'Automático: ' + confesorDe(celebra()); }
+  function autoTxt() { con.options[0].textContent = 'Automático: ' + nombre(confesorDe(celebra())); }
   autoTxt();
   var lit = el('input', { value: m.liturgia }), prop = [];
   [liturgiaDe(m.f, m.h, S.aj, S.lit), 'Del día'].concat((S.lit[m.f] || [])[3] || []).forEach(function (x) { if (prop.indexOf(x) < 0) prop.push(x); });
@@ -185,14 +315,17 @@ function abreMisa(m) {
     punC, campo('Intención mensual', men, 'Si la cambias aquí, solo cambia en esta misa. Para todos los meses, usa la pestaña Intenciones.'),
     litC, campo('Nota', nota)
   ], [
-    !nueva && dosPasos('Quitar misa', '¿Seguro? Toca otra vez', function () { trabaja(api('borrar', { id: m.id }).then(function () { return cargaSemana(true); }), 'Misa quitada, con sus confesiones'); }),
+    !nueva && dosPasos('Quitar misa', '¿Seguro? Toca otra vez', function () { cierra(); quitaMisa(m); }),
     el('button', { class: 'b pri' }, 'Guardar')
   ], function () {
     if (!hora.value || !fecha.value) return aviso('Falta el día o la hora.');
-    var c = celebra(), d = { id: m.id, f: fecha.value, h: hora.value.slice(0, 5), dur: Number(dur.value), celebra: c, liturgia: lit.value.trim(), mensual: men.value.trim(), puntual: pun.value.trim(), nota: nota.value.trim(), conf: con.value !== '-', confiesa: con.value === '-' ? '' : con.value };
+    var c = celebra(), d = { f: fecha.value, h: hora.value.slice(0, 5), dur: Number(dur.value), celebra: c, liturgia: lit.value.trim(), mensual: men.value.trim(), puntual: pun.value.trim(), nota: nota.value.trim(), conf: con.value !== '-', confiesa: con.value === '-' ? '' : con.value || confesorDe(c) };
     // si se cambia de día u hora y la liturgia era la automática, se recalcula
     if ((d.f !== m.f || d.h !== m.h) && d.liturgia === liturgiaDe(m.f, m.h, S.aj, S.lit)) d.liturgia = liturgiaDe(d.f, d.h, S.aj, S.lit);
-    trabaja(api('guardar', { misa: d }).then(function () { S.lunes = lunesDe(d.f); return cargaSemana(true); }), 'Guardado en el calendario');
+    var cambia = {};
+    Object.keys(d).forEach(function (k) { if (nueva || d[k] !== (k === 'puntual' ? m[k].split('\n').join(', ') : m[k])) cambia[k] = d[k]; });
+    cierra(); guardaMisa(m, cambia);
+    if (lunesDe(d.f) !== S.lunes) { S.lunes = lunesDe(d.f); cargaSemana(); }
   });
 }
 function abreDia(f) {
@@ -204,7 +337,7 @@ function abreDia(f) {
     op.n, el('p', { class: 'ayuda' }, 'Al cambiar el horario se conservan las misas que tengan una intención puntual, una nota u otro cambio hecho a mano.')
   ], [el('button', { class: 'b pri' }, 'Cambiar horario')], function () {
     if (op.v() === man) return cierra();
-    trabaja(api('dia', { fecha: f, tipo: op.v() }).then(function () { if (op.v()) S.aj.dias[f] = op.v(); else delete S.aj.dias[f]; return cargaSemana(true); }), 'Horario del día cambiado');
+    cierra(); encola({ accion: 'dia', d: { fecha: f, tipo: op.v() } });
   });
 }
 
@@ -246,15 +379,14 @@ function abreInt(x) {
     tipo.n, campo('Intención', tx), el('div', { class: 'dos' }, campo('Se repite el', dia), turno.n),
     el('div', { class: 'dos' }, campo('Hasta (incluido)', mes), cA), campo('Nota interna', nota, 'No sale en el calendario. Las importadas conservan aquí el apunte original.')
   ], [
-    x.id && dosPasos('Borrar', '¿Seguro? Toca otra vez', function () { trabaja(api('intencion', { borrar: true, item: { id: x.id } }).then(trasInt), 'Intención borrada'); }),
+    x.id && dosPasos('Borrar', '¿Seguro? Toca otra vez', function () { cierra(); encola({ accion: 'intencion', d: { borrar: true, item: { id: x.id } } }); }),
     el('button', { class: 'b pri' }, 'Guardar')
   ], function () {
     if (!tx.value.replace(/^dftos\.\s*(de la familia\s*)?$/i, '').trim()) return aviso('Escribe la intención.');
-    trabaja(api('intencion', { item: { id: x.id, dia: Number(dia.value), turno: turno.v(), tipo: tipo.v(), texto: tx.value.trim(), hasta: mes.value ? anio.value + '-' + mes.value : '', nota: nota.value.trim() } }).then(trasInt), 'Intención guardada');
+    cierra(); encola({ accion: 'intencion', d: { item: { id: x.id || idNuevo(''), dia: Number(dia.value), turno: turno.v(), tipo: tipo.v(), texto: tx.value.trim(), hasta: mes.value ? anio.value + '-' + mes.value : '', nota: nota.value.trim() } } });
   });
   ve();
 }
-function trasInt(r) { S.ints = r.intenciones; pintaInts(); return cargaSemana(true); }
 
 /* ---------- ajustes ---------- */
 function pintaAj() {
@@ -292,9 +424,9 @@ function pintaAj() {
   pintaF();
   var ff = el('input', { type: 'date' }), fn = el('input', { placeholder: 'Nombre de la fiesta' }), fr = el('input', { type: 'checkbox', checked: true });
   var g = el('button', { type: 'button', class: 'b pri', on: { click: function () {
-    g.disabled = true;
-    api('ajustes', { ajustes: { laborable: a.laborable, festivo: a.festivo, laborableVerano: a.laborableVerano, festivoVerano: a.festivoVerano, durLaborable: a.durLaborable, durFestivo: a.durFestivo, mananaFestivo: a.mananaFestivo, festivos: a.festivos } })
-      .then(function (r) { S.aj = r.ajustes; pintaAj(); aviso('Guardado. Las misas ya creadas se irán actualizando en unos minutos.'); return cargaSemana(true); }, function (e) { aviso(e.message); }).finally(function () { g.disabled = false; });
+    cola = cola.filter(function (o) { return o.accion !== 'ajustes' || o.estado === 'envia'; });
+    encola({ accion: 'ajustes', hecho: 'Ajustes guardados. Las misas ya creadas se irán actualizando en unos minutos.',
+      d: { ajustes: clon({ laborable: a.laborable, festivo: a.festivo, laborableVerano: a.laborableVerano, festivoVerano: a.festivoVerano, durLaborable: a.durLaborable, durFestivo: a.durFestivo, mananaFestivo: a.mananaFestivo, festivos: a.festivos }) } });
   } } }, 'Guardar ajustes');
   v.append(el('p', {}, 'Estos son los valores por defecto. Lo que hayas cambiado a mano en una misa se respeta.'),
     el('h2', { class: 'sec' }, 'De lunes a sábado'), rejilla('laborable'),
@@ -338,7 +470,7 @@ function ve(v) {
 function irA(f) { S.lunes = lunesDe(f); return cargaSemana().then(function () { var d = $('d' + f); if (d && f !== S.lunes) d.scrollIntoView(); }); }
 function entra() {
   return api('estado').then(function (r) {
-    S.aj = r.ajustes; S.aj.dias = S.aj.dias || {}; S.ints = r.intenciones; S.cal = r.cal; S.hasta = r.hasta;
+    B.aj = r.ajustes; B.aj.dias = B.aj.dias || {}; B.ints = r.intenciones; S.aj = clon(B.aj); S.ints = clon(B.ints); S.cal = r.cal; S.hasta = r.hasta;
     $('entrar').hidden = true; $('app').hidden = false; ve('misas');
     return irA(HOY);
   });
