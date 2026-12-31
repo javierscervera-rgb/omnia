@@ -50,6 +50,8 @@ Instalación, una sola vez, con la cuenta sansebastianmartir@gmail.com:
 3. **Implementar → Nueva implementación → Aplicación web**. Ejecutar como: **Yo**. Acceso: **Cualquier usuario**. Copia la dirección que acaba en `/exec`.
 4. Guarda en Cloudflare los secretos `MISAS_URL` (esa dirección) y `MISAS_CLAVE` (pestaña **Panel** de la hoja).
 
+Si cambia `google/misas.gs`: pégalo entero en el proyecto, guarda y, en **Implementar → Gestionar implementaciones**, edita la que hay y elige **Nueva versión** (así la dirección no cambia).
+
 `public/misas/nucleo.js` y el bloque «NÚCLEO» de `google/misas.gs` deben ser idénticos. `public/misas/liturgia.json` sale, para 2027, del Calendario litúrgico-pastoral de la CEE con el propio de Madrid; 2028 es provisional. Cada día es `[nombre, color, grado, [memorias libres], 1 si la misa de tarde es de víspera]`. El script lo lee de este repositorio.
 
 ## Probar y publicar

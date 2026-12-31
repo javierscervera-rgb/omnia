@@ -84,8 +84,9 @@ function planDia(f, aj) {
   var filas = aj[(fes ? 'festivo' : 'laborable') + (verano ? 'Verano' : '')];
   var fiesta = festivoDe(f, aj), sin = fes && fiesta && fiesta.sin || [];
   var ds = diaSemana(f), i = ds === 0 ? 5 : ds - 1;
+  var vispera = ds === 6 || tipoDia(sumaDias(f, 1), aj) === 'festivo'; // la misa de la tarde ya es de domingo o de fiesta
   return filas.filter(function (x) { return sin.indexOf(x.h) < 0; }).map(function (x) {
-    return { h: x.h, dur: fes ? aj.durFestivo : aj.durLaborable, celebra: typeof x.quien === 'string' ? x.quien : x.quien[i] };
+    return { h: x.h, dur: fes || vispera && x.h >= '14:00' ? aj.durFestivo : aj.durLaborable, celebra: typeof x.quien === 'string' ? x.quien : x.quien[i] };
   });
 }
 /* Turno de la intención mensual que le toca a una misa: 'M', 'T' o '' */
@@ -124,8 +125,11 @@ function mensualDe(f, turno, items) {
 
 /* ---- formato de la cita ---- */
 function mayus(s) { return s ? s.charAt(0).toUpperCase() + s.slice(1) : s; }
+function punto(n) { n = normSacerdote(n); return n === POR_DET ? '' : n === 'don Javier' ? '🟡 ' : n === 'don Gonzalo' ? '🟢 ' : '🔵 '; }
+function conPunto(n) { return (punto(n) || '· ') + mayus(n || POR_DET); }
+function tituloConf(q) { return 'Confesiones ' + conPunto(q); }
 function tituloMisa(m) {
-  return 'Misa · ' + mayus(m.celebra || POR_DET) + (m.puntual ? ' · ' + m.puntual.split('\n').join(', ') : '');
+  return (m.funeral ? 'Funeral ' : 'Sta. Misa ') + conPunto(m.celebra) + (m.puntual ? ' · ' + m.puntual.split('\n').join(', ') : '');
 }
 var ETIQUETAS = [['celebra', 'Celebra'], ['liturgia', 'Liturgia'], ['mensual', 'Intención mensual'], ['puntual', 'Intención puntual'], ['nota', 'Nota']];
 function descMisa(m) {
@@ -140,7 +144,7 @@ function textoPlano(s) {
 }
 function sinTildes(s) { return String(s || '').normalize('NFD').replace(/[\u0300-\u036f]/g, '').toLowerCase().trim(); }
 function normSacerdote(s) {
-  s = String(s || '').trim(); var t = sinTildes(s);
+  s = String(s || '').replace(/[🟡🟢🔵]/gu, '').trim(); var t = sinTildes(s);
   if (!t || /^por determinar$/.test(t)) return POR_DET;
   for (var i = 0; i < SACERDOTES.length; i++) {
     var n = sinTildes(SACERDOTES[i]).slice(4);
@@ -165,11 +169,18 @@ function leerDesc(s) {
   if (suelto.length) r.nota = (r.nota ? r.nota + '\n' : '') + suelto.join('\n');
   return r;
 }
+/* Detrás de «Misa», «Funeral» o «Confesiones» va un separador o algo que parezca un sacerdote («Misa de Navidad» no lo es) */
+var RE_QUIEN = '(?:\\s*[·:\\-–]\\s*(.*)|\\s*((?:[🟡🟢🔵]|don\\s|d\\.|p\\.|padre\\s|mons|javier|gonzalo|santiago|por determinar).*))?$';
 function leerTitulo(t) {
-  var m = /^\s*(?:(?:sta\.?|santa)\s+)?misa\s*(?:[·:\-–]\s*(.*))?$/i.exec(t || '');
-  if (!m) return null;
-  var p = (m[1] || '').split(/\s+·\s+/);
-  return { celebra: p[0] ? p[0].trim() : null, puntual: p.slice(1).join(' · ').trim() };
+  t = String(t || '').trim();
+  var m = new RegExp('^(?:(?:sta\\.?|santa)\\s+)?(misa|funeral)' + RE_QUIEN, 'iu').exec(t);
+  if (!m) { m = /^funeral\s+(?:(?:por|de)\s+)?(.+)$/i.exec(t); return m && { celebra: null, puntual: m[1], funeral: true }; }
+  var p = (m[2] || m[3] || '').split(/\s+·\s+/);
+  return { celebra: p[0].trim() ? normSacerdote(p[0]) : null, puntual: p.slice(1).join(' · ').trim(), funeral: /^f/i.test(m[1]) };
+}
+function leerConf(t) {
+  var m = new RegExp('^confesi[oó]n(?:es)?' + RE_QUIEN, 'iu').exec(String(t || '').trim()), q = m && (m[1] || m[2] || '').trim();
+  return q ? normSacerdote(q) : null;
 }
 
 /* ---- importar las citas «INTENCIONES n» ---- */
@@ -336,7 +347,7 @@ function etiquetaMisa_(ev, d, conf) {
 function creaConf_(ev, d, quien) {
   var auto = confesorDe(d.celebra), q = quien || auto;
   var ini = new Date(ev.getStartTime().getTime() - 1800000), fin = ev.getEndTime();
-  var c = reintenta_(function () { return cal_().createEvent('Confesiones', ini, fin, { description: 'Confiesa: ' + q }); });
+  var c = reintenta_(function () { return cal_().createEvent(tituloConf(q), ini, fin, { description: 'Confiesa: ' + q }); });
   ponEtiqueta_(c, { k: 'conf', m: ev.getId(), q: q, u: auto });
   etiquetaMisa_(ev, d, c.getId());
   return c;
@@ -396,9 +407,9 @@ function rehaceDia_(f, aj0, aj1, ints) {
     var m = ms.filter(function (x) { return x.h === o.h; })[0], j = destino(i), n = p1[j];
     if (j >= 0) usadas[j] = 1;
     if (!m) return; // la quitaron o la movieron a mano
-    var intacta = m.celebra === i0[i].celebra && m.liturgia === i0[i].liturgia && m.mensual === i0[i].mensual && !m.puntual && !m.nota;
+    var intacta = m.celebra === i0[i].celebra && m.liturgia === i0[i].liturgia && m.mensual === i0[i].mensual && !m.puntual && !m.nota && !m.funeral;
     if (!n) { if (intacta) borraMisa_(m.ev); return; }
-    var d = {};
+    var d = { funeral: m.funeral };
     ['celebra', 'liturgia', 'mensual', 'puntual', 'nota'].forEach(function (k) { d[k] = m[k] === i0[i][k] ? i1[j][k] : m[k]; });
     guardaMisa_(m.ev, f, n.h, m.dur === o.dur ? n.dur : m.dur, d);
   });
@@ -411,6 +422,7 @@ function rehaceDia_(f, aj0, aj1, ints) {
 function esMisa_(ev, et) { return !ev.isAllDayEvent() && (et ? et.k === 'misa' : !!leerTitulo(ev.getTitle())); }
 function leeMisa_(ev) {
   var et = etiqueta_(ev), d = leerDesc(ev.getDescription()), t = leerTitulo(ev.getTitle());
+  var funeral = !!(t || et && leerTitulo(et.t) || {}).funeral; // solo se apunta en el título
   // si en el móvil han cambiado el título, manda el título
   if (t && (!et || ev.getTitle() !== et.t)) {
     var a = et && leerTitulo(et.t);
@@ -421,7 +433,7 @@ function leeMisa_(ev) {
   return {
     ev: ev, et: et, id: ev.getId(), f: f, h: h, dur: Math.round((ev.getEndTime() - ini) / 60000),
     celebra: normSacerdote(d.celebra), liturgia: d.liturgia == null ? liturgiaDe(f, h, ajustes_(), liturgia_()) : d.liturgia,
-    mensual: d.mensual || '', puntual: d.puntual || '', nota: d.nota || ''
+    mensual: d.mensual || '', puntual: d.puntual || '', nota: d.nota || '', funeral: funeral
   };
 }
 function eventos_(de, a) { return cal_().getEvents(fecha_(de, '00:00'), fecha_(sumaDias(a, 1), '00:00')); }
@@ -457,38 +469,63 @@ function sincMisa_(ev, d, conf) {
     var ec = etiqueta_(conf) || {}, auto = confesorDe(d.celebra);
     var q = confesorEn_(conf);
     if (q === ec.u && q === ec.q || ec.u !== auto) q = auto; // era el automático, o ha cambiado el celebrante
-    if (textoPlano(conf.getDescription()).trim() !== 'Confiesa: ' + q) reintenta_(function () { conf.setDescription('Confiesa: ' + q); });
-    if (conf.getTitle() !== 'Confesiones') reintenta_(function () { conf.setTitle('Confesiones'); });
-    if (ec.q !== q || ec.u !== auto) ponEtiqueta_(conf, { k: 'conf', m: id, q: q, u: auto });
+    ponConf_(conf, id, q, auto);
     if (et.a !== a || et.b !== b) reintenta_(function () { conf.setTime(new Date(a - 1800000), new Date(b)); });
   } // si no está, es que la han borrado a propósito
   if (et.t !== t || et.a !== a || et.b !== b) ponEtiqueta_(ev, { k: 'misa', i: id, t: t, a: a, b: b, c: et.c });
 }
+/* Escribe quién confiesa en el título, la descripción y la etiqueta */
+function ponConf_(conf, id, q, auto) {
+  var ec = etiqueta_(conf) || {}, t = tituloConf(q);
+  if (textoPlano(conf.getDescription()).trim() !== 'Confiesa: ' + q) reintenta_(function () { conf.setDescription('Confiesa: ' + q); });
+  if (conf.getTitle() !== t) reintenta_(function () { conf.setTitle(t); });
+  if (ec.q !== q || ec.u !== auto) ponEtiqueta_(conf, { k: 'conf', m: id, q: q, u: auto });
+}
 function confesorEn_(conf) {
+  var ec = etiqueta_(conf) || {}, t = leerConf(conf.getTitle());
+  if (t && ec.q && t !== ec.q) return t; // lo han cambiado en el título
   var l = textoPlano(conf.getDescription()).split('\n').filter(function (x) { return x.trim(); })[0] || '';
   return normSacerdote(l.replace(/^\s*confiesa\s*:/i, ''));
 }
-/* Recoge lo que se haya cambiado desde el móvil. */
-function sincronizar_() {
-  var de = hoy_(), a = props_().getProperty('HASTA') || de, evs = eventos_(sumaDias(de, -1), sumaDias(a, 30)), confs = {}, ids = {};
+/* Recoge lo que se haya cambiado desde el móvil. Devuelve true si no le ha dado tiempo a terminar. */
+function sincronizar_(ms) {
+  var t0 = Date.now(), p = props_(), de = hoy_(), a = p.getProperty('HASTA') || de, evs = eventos_(sumaDias(de, -1), sumaDias(a, 30)), confs = {}, ids = {};
+  var aj = ajustes_(), alarga = !p.getProperty('VISPERAS'); // una sola vez: las vísperas creadas con la duración de diario
   evs.forEach(function (ev) { ids[ev.getId()] = 1; });
   evs.forEach(function (ev) { var et = etiqueta_(ev); if (et && et.k === 'conf') confs[ev.getId()] = { ev: ev, m: et.m }; });
-  evs.forEach(function (ev) {
-    var et = etiqueta_(ev);
-    if (!esMisa_(ev, et) || diaDe_(ev.getStartTime()) < de) return;
-    var c = et && et.i === ev.getId() && et.c ? (confs[et.c] ? confs[et.c].ev : vivo_(et.c)) : null;
-    sincMisa_(ev, leeMisa_(ev), c);
-  });
+  for (var i = 0; i < evs.length; i++) {
+    if (ms && Date.now() - t0 > ms) return true;
+    var ev = evs[i], et = etiqueta_(ev);
+    if (!esMisa_(ev, et) || diaDe_(ev.getStartTime()) < de) continue;
+    var c = et && et.i === ev.getId() && et.c ? (confs[et.c] ? confs[et.c].ev : vivo_(et.c)) : null, m = leeMisa_(ev);
+    if (alarga) alargaVispera_(m, aj);
+    sincMisa_(ev, m, c);
+  }
+  if (alarga) p.setProperty('VISPERAS', '1');
   Object.keys(confs).forEach(function (k) { // confesiones cuya misa se ha borrado
     var c = confs[k];
     if (diaDe_(c.ev.getStartTime()) >= de && !ids[c.m] && !vivo_(c.m)) c.ev.deleteEvent();
   });
+  return false;
 }
+function alargaVispera_(m, aj) {
+  var x = planDia(m.f, aj).filter(function (y) { return y.h === m.h; })[0];
+  if (!x || tipoDia(m.f, aj) !== 'laborable' || x.dur === aj.durLaborable || m.dur !== aj.durLaborable) return;
+  var ini = m.ev.getStartTime(), fin = new Date(ini.getTime() + x.dur * 60000);
+  reintenta_(function () { m.ev.setTime(ini, fin); });
+}
+/* Va por tramos de un minuto y suelta el calendario entre ellos, para no bloquear a quien esté guardando en la página. */
 function alCambiar() {
-  var lock = LockService.getScriptLock();
-  if (!lock.tryLock(5000)) return; // lo recogerá la pasada de cada hora
-  try { sincronizar_(); } finally { lock.releaseLock(); }
+  var t0 = Date.now(), falta = true;
+  while (falta && Date.now() - t0 < 200000) {
+    var lock = LockService.getScriptLock();
+    if (!lock.tryLock(5000)) return; // lo recogerá la pasada de cada hora
+    try { falta = sincronizar_(60000); } finally { lock.releaseLock(); }
+    if (falta) Utilities.sleep(1500);
+  }
+  if (falta) ponDisparador_('seguir', function (t) { t.timeBased().after(60000).create(); });
 }
+function seguir() { quitaDisparador_('seguir'); alCambiar(); }
 function cadaHora() { if (props_().getProperty('HASTA')) alCambiar(); }
 function cadaNoche() { alCambiar(); continuar(); }
 
@@ -530,7 +567,7 @@ function estado_() {
 }
 function salida_(m, confs) {
   var o = {}, c = confs && confs[(m.et || {}).c];
-  ['id', 'f', 'h', 'dur', 'celebra', 'liturgia', 'mensual', 'puntual', 'nota'].forEach(function (k) { o[k] = m[k]; });
+  ['id', 'f', 'h', 'dur', 'celebra', 'liturgia', 'mensual', 'puntual', 'nota', 'funeral'].forEach(function (k) { o[k] = m[k]; });
   o.confiesa = c ? confesorEn_(c) : '';
   o.conf = !!c;
   return o;
@@ -547,11 +584,12 @@ function wMisas_(d) {
 }
 function wGuardar_(d) {
   var m = d.misa || {}, f = valF_(m.f), h = valH_(m.h), dur = Math.max(10, Math.min(240, Number(m.dur) || 30));
-  var x = { celebra: normSacerdote(limpia_(m.celebra, 80)), liturgia: limpia_(m.liturgia, 300).replace(/\n/g, ' '), mensual: limpia_(m.mensual, 3000), puntual: limpia_(m.puntual, 500), nota: limpia_(m.nota, 2000) };
+  var x = { celebra: normSacerdote(limpia_(m.celebra, 80)), liturgia: limpia_(m.liturgia, 300).replace(/\n/g, ' '), mensual: limpia_(m.mensual, 3000), puntual: limpia_(m.puntual, 500), nota: limpia_(m.nota, 2000), funeral: !!m.funeral };
   var ev;
   if (m.id) {
     ev = vivo_(m.id);
     if (!ev) throw new Error('Esta misa ya no está en el calendario. Actualiza la página.');
+    if (m.funeral === undefined) x.funeral = leeMisa_(ev).funeral;
     guardaMisa_(ev, f, h, dur, x);
   } else ev = creaMisa_(f, h, dur, x);
   var c = vivo_((etiqueta_(ev) || {}).c), auto = confesorDe(x.celebra);
@@ -559,7 +597,7 @@ function wGuardar_(d) {
   else {
     var q = m.confiesa ? normSacerdote(limpia_(m.confiesa, 80)) : auto;
     if (!c) creaConf_(ev, x, q);
-    else if (confesorEn_(c) !== q) { c.setDescription('Confiesa: ' + q); ponEtiqueta_(c, { k: 'conf', m: ev.getId(), q: q, u: auto }); }
+    else ponConf_(c, ev.getId(), q, auto);
   }
   return { id: ev.getId() };
 }
@@ -573,7 +611,8 @@ function wDia_(d) {
   if (d.tipo) aj1.dias[f] = d.tipo; else delete aj1.dias[f];
   Object.keys(aj1.dias).forEach(function (k) { if (k < sumaDias(hoy_(), -30)) delete aj1.dias[k]; });
   guardaAjustes_(aj1);
-  if (f <= (props_().getProperty('HASTA') || '')) rehaceDia_(f, aj0, aj1, intenciones_());
+  // también la víspera, que cambia de duración
+  [sumaDias(f, -1), f].forEach(function (x) { if (x >= hoy_() && x <= (props_().getProperty('HASTA') || '')) rehaceDia_(x, aj0, aj1, intenciones_()); });
 }
 function wIntencion_(d) {
   var antes = intenciones_(), h = libro_().getSheetByName('Intenciones'), x = d.item || {}, id = String(x.id || ''), viejo = antes.filter(function (r) { return r.id === id; })[0], dias = {};

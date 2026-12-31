@@ -32,7 +32,6 @@ function aviso(t) {
 function lunesDe(f) { return sumaDias(f, -((diaSemana(f) + 6) % 7)); }
 function fechaLarga(f) { return mayus(DS[diaSemana(f)]) + ' ' + Number(f.slice(8)) + ' de ' + MESES[Number(f.slice(5, 7)) - 1]; }
 /* color de cada sacerdote */
-function punto(n) { n = normSacerdote(n); return n === POR_DET ? '' : n === 'don Javier' ? '🟡 ' : n === 'don Gonzalo' ? '🟢 ' : '🔵 '; }
 function nombre(n) { return punto(n) + mayus(n); }
 function clon(o) { return JSON.parse(JSON.stringify(o)); }
 
@@ -229,6 +228,7 @@ function pintaMisa(m) {
     return s;
   }
   var li = [];
+  if (m.funeral) li.push(el('li', {}, el('span', { class: 'etq', style: 'margin:0' }, 'Funeral')));
   if (m.puntual) li.push(el('li', { class: 'pun' }, m.puntual.split('\n').join(', ')));
   (m.mensual ? m.mensual.split('\n') : []).forEach(function (x) { li.push(el('li', { class: /\(revisar: /.test(x) ? 'ven' : '' }, x)); });
   if (m.nota) li.push(el('li', {}, 'Nota: ' + m.nota));
@@ -305,8 +305,10 @@ function abreMisa(m) {
   litC.append(el('div', { class: 'chips' }, prop.map(function (x) { return el('button', { type: 'button', class: 'chip', on: { click: function () { lit.value = x; } } }, x); })));
   litC.lastChild.style.marginTop = '8px';
   var pun = el('input', { value: m.puntual.split('\n').join(', '), placeholder: 'Ej.: Dfto. Antonio' });
-  var punC = campo('Intención puntual', pun, 'Solo para esta misa. Sale también en el título de la cita.');
-  punC.insertBefore(el('div', { class: 'chips' }, TIPOS.map(function (t) { return el('button', { type: 'button', class: 'chip', on: { click: function () { ponPrefijo(pun, t[0]); } } }, t[1]); })), pun);
+  var punC = campo('Intención puntual', pun, 'Solo para esta misa. Sale también en el título de la cita. Con «Funeral», el título empieza por «Funeral» en vez de «Sta. Misa».');
+  var fun = el('button', { type: 'button', class: 'chip', 'aria-pressed': String(!!m.funeral), on: { click: function () { fun.setAttribute('aria-pressed', String(!esFun())); } } }, 'Funeral');
+  function esFun() { return fun.getAttribute('aria-pressed') === 'true'; }
+  punC.insertBefore(el('div', { class: 'chips' }, TIPOS.map(function (t) { return el('button', { type: 'button', class: 'chip', on: { click: function () { ponPrefijo(pun, t[0]); } } }, t[1]); }), fun), pun);
   var men = el('textarea', { value: m.mensual }), nota = el('textarea', { value: m.nota });
   abre(nueva ? 'Nueva misa' : fechaLarga(m.f), [
     campo("Día", fecha),
@@ -319,11 +321,11 @@ function abreMisa(m) {
     el('button', { class: 'b pri' }, 'Guardar')
   ], function () {
     if (!hora.value || !fecha.value) return aviso('Falta el día o la hora.');
-    var c = celebra(), d = { f: fecha.value, h: hora.value.slice(0, 5), dur: Number(dur.value), celebra: c, liturgia: lit.value.trim(), mensual: men.value.trim(), puntual: pun.value.trim(), nota: nota.value.trim(), conf: con.value !== '-', confiesa: con.value === '-' ? '' : con.value || confesorDe(c) };
+    var c = celebra(), d = { f: fecha.value, h: hora.value.slice(0, 5), dur: Number(dur.value), celebra: c, liturgia: lit.value.trim(), mensual: men.value.trim(), puntual: pun.value.trim(), nota: nota.value.trim(), funeral: esFun(), conf: con.value !== '-', confiesa: con.value === '-' ? '' : con.value || confesorDe(c) };
     // si se cambia de día u hora y la liturgia era la automática, se recalcula
     if ((d.f !== m.f || d.h !== m.h) && d.liturgia === liturgiaDe(m.f, m.h, S.aj, S.lit)) d.liturgia = liturgiaDe(d.f, d.h, S.aj, S.lit);
     var cambia = {};
-    Object.keys(d).forEach(function (k) { if (nueva || d[k] !== (k === 'puntual' ? m[k].split('\n').join(', ') : m[k])) cambia[k] = d[k]; });
+    Object.keys(d).forEach(function (k) { if (nueva || d[k] !== (k === 'puntual' ? m[k].split('\n').join(', ') : k === 'funeral' ? !!m[k] : m[k])) cambia[k] = d[k]; });
     cierra(); guardaMisa(m, cambia);
     if (lunesDe(d.f) !== S.lunes) { S.lunes = lunesDe(d.f); cargaSemana(); }
   });
@@ -435,6 +437,7 @@ function pintaAj() {
     el('h2', { class: 'sec' }, 'Julio y agosto, domingos y festivos'), rejilla('festivoVerano'),
     el('h2', { class: 'sec' }, 'Duración e intenciones'),
     el('div', { class: 'dos' }, campo('Diario (minutos)', num('durLaborable')), campo('Festivo (minutos)', num('durFestivo'))),
+    el('p', { class: 'ayuda' }, 'La de festivo vale también para la misa de la tarde de los sábados y vísperas de fiesta.'),
     campo('En domingos y festivos, la intención mensual de mañana va a', mf, 'La de tarde va siempre a la última misa.'),
     el('h2', { class: 'sec' }, 'Días con horario de festivo (los que llevan cruz en la Epacta)'), lf,
     el('div', { class: 'dos' }, campo('Fecha', ff), campo('Fiesta', fn)), el('label', { class: 'chk' }, fr, 'Todos los años'),
@@ -454,7 +457,7 @@ function abreSus() {
       el('ol', { style: 'padding-left:22px;margin:0' }, p('En Ajustes, añade la cuenta de Google en las cuentas de Calendario.'), p(el('span', {}, 'Si no aparece «Misas y confesiones», abre ', el('a', { href: 'https://calendar.google.com/calendar/syncselect', target: '_blank', rel: 'noopener' }, 'esta página de Google'), ' y márcalo.'))),
       el('h2', { class: 'sec' }, 'En Android'), el('p', {}, 'Abre Google Calendar y marca «Misas y confesiones» en el menú lateral.'),
       u && el('p', {}, el('a', { href: u, target: '_blank', rel: 'noopener' }, 'Abrir el calendario en Google')),
-      el('h2', { class: 'sec' }, 'Cambiar algo desde el calendario'), el('p', {}, 'Puedes mover o borrar una misa, cambiar el nombre en el título o escribir detrás de «Celebra:», «Intención puntual:», etc. Las confesiones se ajustan solas al poco rato.'))
+      el('h2', { class: 'sec' }, 'Cambiar algo desde el calendario'), el('p', {}, 'Puedes mover o borrar una misa, cambiar el nombre en el título, poner «Funeral» en vez de «Sta. Misa» o escribir detrás de «Celebra:», «Intención puntual:», etc. Las confesiones se ajustan solas al poco rato.'))
   ], [], null);
 }
 
