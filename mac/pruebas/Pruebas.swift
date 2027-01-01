@@ -1,3 +1,4 @@
+import CryptoKit
 import AppKit
 import WebKit
 
@@ -160,7 +161,21 @@ enum Pruebas {
             let fuera = ["https://wa.me/34600000000", "https://dash.cloudflare.com.ejemplo.org/", "https://ejemplocloudflareaccess.com/", "http://dash.cloudflare.com/", "https://github.com.ejemplo.org/"]
             apunta("entrada de Promultis dentro de la app", dentro.allSatisfy { p.propia(URL(string: $0)!) && !c0.propia(URL(string: $0)!) } && fuera.allSatisfy { !p.propia(URL(string: $0)!) })
             let ajenas = ["https://accounts.google.com/o/oauth2/v2/auth"]
-            apunta("Google avisa en Promultis", ajenas.allSatisfy { p.entradaAjena(URL(string: $0)!) && !c0.entradaAjena(URL(string: $0)!) } && !p.entradaAjena(URL(string: fuera[0])!))
+            apunta("Google de Promultis va al navegador", ajenas.allSatisfy { p.entradaAjena(URL(string: $0)!) && !c0.entradaAjena(URL(string: $0)!) } && !p.entradaAjena(URL(string: fuera[0])!))
+
+            // Entrada por el navegador: la caja cifrada se abre con un ejemplo hecho con libsodium, y una alterada no
+            let llave = try! Curve25519.KeyAgreement.PrivateKey(rawRepresentation: Data(base64Encoded: "AQIDBAUGBwgJCgsMDQ4PEBESExQVFhcYGRobHB0eHyA=")!)
+            let caja = Data(base64Encoded: "AAECAwQFBgcICQoLDA0ODxAREhMUFRYXCzHRsLV8slsG12cO78fUXXFzYAY1t+D4x9szaY5+WPVlCC22juGA91l4as7cWTEcdcwIbs+TcwFDQho3s1eLAWcDbqMnpGG/Q9MV0mhr3ZOI5/U903kaKGQccobFxn6DfSOg9QL71iFje03mcpDKKoXyJgw3BXWYm2Mm2/VE0YHyGc1NxU72Zq1bzvXxyBCMyjGh4Vs2buHDoQ2Op6PCAg==")!
+            var rota = caja; rota[60] ^= 1
+            let abierta = Caja.abrir(caja, de: "VxR2nRFr92Q2rnS8eT0sMK0ZA8WaxSc4BcfiaYtBDDY=", para: llave)
+            apunta("caja cifrada de Cloudflare", abierta.map { String(decoding: $0, as: UTF8.self).hasPrefix("{\"app_token\":\"aaa.bbb.ccc\"") } == true && Caja.abrir(rota, de: "VxR2nRFr92Q2rnS8eT0sMK0ZA8WaxSc4BcfiaYtBDDY=", para: llave) == nil)
+            let du = Entrada.direccion(app: URL(string: "https://ejemplo.org/")!, aud: "abc", publica: "a-_=").absoluteString
+            apunta("dirección de entrada", du.hasPrefix("https://ejemplo.org/cdn-cgi/access/cli?aud=abc&token=a-_%3D&redirect_url=https://ejemplo.org?aud%3Dabc%26token%3Da-_%253D&"), du)
+            apunta("reconoce la página de entrada", p.pideEntrada(URL(string: dentro[0])) && !p.pideEntrada(p.datos.url) && !c0.pideEntrada(URL(string: dentro[0])))
+            p.verPortada(true); await foto("17-entrada")
+            apunta("portada de entrada", p.portada != nil && p.web.isHidden)
+            p.verPortada(false)
+            apunta("la portada se quita", p.portada == nil && !p.web.isHidden)
 
             // Aviso de confirmar de Promultis
             let t = Task { await js("promultis", "return confirm('¿Borrar esta ficha?')") }

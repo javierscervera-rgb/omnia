@@ -1,5 +1,7 @@
 import AppKit
+import Combine
 import PDFKit
+import SwiftUI
 import WebKit
 
 /// Ventana sin marco del sistema que puede escribir y redimensionarse.
@@ -52,6 +54,10 @@ final class Panel: NSObject, NSWindowDelegate, WKNavigationDelegate, WKUIDelegat
     /// Ventanas que abren las propias webs (por ejemplo, la de la Vicaría).
     private var hijas: [Panel] = []
     private weak var madre: Panel?
+    /// Solo en Promultis: entrar desde el navegador del Mac.
+    private(set) var entrada: Entrada?
+    private(set) var portada: NSView?
+    private var cambios: AnyCancellable?
     var oyente: ((String, [String: Any]) -> Void)?
 
     init(_ v: Ventana, marco: NSRect, configuracion: WKWebViewConfiguration? = nil, madre: Panel? = nil) {
@@ -66,6 +72,11 @@ final class Panel: NSObject, NSWindowDelegate, WKNavigationDelegate, WKUIDelegat
         c.userContentController.add(Debil(self), name: "omnia")
         Panel.bloquearGoogle(en: c.userContentController)
         montar()
+        if v.id == "promultis", madre == nil {
+            let e = Entrada(app: v.url) { [weak self] in self?.entro($0) }
+            entrada = e
+            cambios = e.$otraForma.dropFirst().sink { [weak self] si in self?.verPortada(!si && self?.pideEntrada(self?.web.url) == true) }
+        }
         if configuracion == nil { inicio() }
     }
 
@@ -191,7 +202,7 @@ final class Panel: NSObject, NSWindowDelegate, WKNavigationDelegate, WKUIDelegat
 
     // MARK: Minimizar, ampliar y colocar
 
-    func inicio() { web.load(URLRequest(url: datos.url)) }
+    func inicio() { entrada?.otraForma = false; web.load(URLRequest(url: datos.url)) }
     @objc func recargar() { madre == nil ? inicio() : { _ = web.reload() }() }
     @objc private func pulsarMinimizar() { minimizar(true) }
     @objc private func cerrar() { ventana.close() }
@@ -382,12 +393,38 @@ final class Panel: NSObject, NSWindowDelegate, WKNavigationDelegate, WKUIDelegat
         guard datos.id == "promultis", u.scheme == "https", let h = u.host else { return false }
         return h.hasSuffix(".cloudflareaccess.com") || ["dash.cloudflare.com", "oidc.iam.cfapi.net", "github.com", "appleid.apple.com"].contains(h)
     }
-    /// Si se entra en el navegador, la sesión se queda allí y la app no la ve: mejor avisar que salir.
+    /// Google no deja entrar con su botón dentro de una app: se sigue por la entrada del navegador (Entrada.swift).
     func entradaAjena(_ u: URL) -> Bool {
         datos.id == "promultis" && u.host == "accounts.google.com"
     }
-    private func avisoEntrada() {
-        aviso("Google no permite entrar con su botón desde dentro de una app. Pulsa la flecha de recargar, escribe tu correo en la primera pantalla, pide el código y cópialo aquí. El enlace del correo no sirve: se abre en el navegador.")
+    /// La página de Cloudflare que pide entrar en Promultis.
+    func pideEntrada(_ u: URL?) -> Bool {
+        datos.id == "promultis" && u?.host?.hasSuffix(".cloudflareaccess.com") == true && u?.path.hasPrefix("/cdn-cgi/access/login") == true
+    }
+    /// Tapa esa página con la entrada por el navegador, salvo que se prefiera usarla.
+    func verPortada(_ si: Bool) {
+        web.isHidden = si
+        guard si else { portada?.removeFromSuperview(); portada = nil; return }
+        guard portada == nil, let entrada else { return }
+        let v = NSHostingView(rootView: PortadaEntrada(e: entrada))
+        v.sizingOptions = []
+        v.frame = cuerpo.bounds
+        v.autoresizingMask = [.width, .height]
+        cuerpo.addSubview(v)
+        portada = v
+    }
+    private func entro(_ c: HTTPCookie) {
+        Task {
+            await web.configuration.websiteDataStore.httpCookieStore.setCookie(c)
+            NSApp.activate(ignoringOtherApps: true)
+            asomar()
+            inicio()
+        }
+    }
+    func webView(_ w: WKWebView, didCommit n: WKNavigation!) {
+        guard let entrada else { return }
+        if !pideEntrada(w.url), w.url?.origen == datos.url.origen { entrada.cancelar() }
+        verPortada(pideEntrada(w.url) && !entrada.otraForma)
     }
     private static func fuera(_ u: URL) {
         if ["http", "https", "mailto", "tel", "facetime"].contains(u.scheme ?? "") { NSWorkspace.shared.open(u) }
@@ -401,7 +438,7 @@ final class Panel: NSObject, NSWindowDelegate, WKNavigationDelegate, WKUIDelegat
         d(.cancel)
         if datos.id == "certificados", u.host == "accounts.google.com", u.path.hasPrefix("/o/oauth2") {
             Task { await reconectarGoogle(u) }
-        } else if entradaAjena(u) { avisoEntrada()
+        } else if entradaAjena(u) { (entrada ?? madre?.entrada)?.empezar()
         } else { Panel.fuera(u) }
     }
 
@@ -425,7 +462,7 @@ final class Panel: NSObject, NSWindowDelegate, WKNavigationDelegate, WKUIDelegat
 
     func webView(_ w: WKWebView, createWebViewWith c: WKWebViewConfiguration, for a: WKNavigationAction, windowFeatures f: WKWindowFeatures) -> WKWebView? {
         guard let u = a.request.url, propia(u) || u.absoluteString == "about:blank" || u.absoluteString.isEmpty else {
-            if let u = a.request.url { if entradaAjena(u) { avisoEntrada() } else { Panel.fuera(u) } }
+            if let u = a.request.url { if entradaAjena(u) { (entrada ?? madre?.entrada)?.empezar() } else { Panel.fuera(u) } }
             return nil
         }
         let p = Panel(datos, marco: ventana.frame.offsetBy(dx: 30, dy: -30), configuracion: c, madre: self)
