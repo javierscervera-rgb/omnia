@@ -1,0 +1,14 @@
+/* Página de entrada de Omnia (contraseña) y, en la portada, solo la sección de cámaras. */
+@media screen {
+  html:root:root { --granate: #ffcf98; --oro: #ffcf98; --tinta: var(--v-texto); --gris: var(--v-suave); --linea: var(--v-borde); --borde: var(--v-borde); --fondo: transparent; --tarjeta: var(--v-placa); --error: #ffc2b8; --sombra: none; --serif: system-ui, -apple-system, sans-serif; }
+  html:root:root[data-vidrio="claro"] { --granate: #8f4322; --oro: #7a3c12; --error: #9a1b12; }
+  body > header { background: transparent; color: var(--v-texto); padding: 1.25rem; }
+  body:has(form[action="/entrar"]) h1 { font-size: 1.8rem; }
+  form[action="/entrar"] { margin-top: 0; }
+  form[action="/entrar"] button { color: #2a1a45; border-radius: 999px; }
+  html[data-vidrio="claro"] form[action="/entrar"] button { color: #fff; }
+  body:has(#camaras) > header, body:has(#camaras) > footer, #rejilla, #vistas, main > section:not(#camaras), #t-camaras { display: none !important; }
+  body:has(#camaras) main { margin: 0; padding: 0 14px 14px; max-width: none; }
+  .camaras .vista { border-radius: 20px; }
+  .nota { margin: 4px 0 12px; }
+}

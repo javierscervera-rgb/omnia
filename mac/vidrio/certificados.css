@@ -1,0 +1,37 @@
+@media screen {
+  html:root:root { --tinta: var(--v-texto); --suave: var(--v-suave); --fondo: var(--v-solido); --papel: var(--v-placa); --campo: var(--v-campo); --fondo-2: var(--v-placa-2); --hover: var(--v-placa-2);
+    --borde: var(--v-borde); --azul: #ffcf98; --azul-2: #ffdcb5; --sobre-acento: #2a1a45; --oro: #ffcf98; --titulo: var(--v-texto); --acento-suave: rgba(255, 207, 152, .18);
+    --rojo: #ffc2b8; --peligro: #ffc2b8; --peligro-suave: rgba(255, 110, 90, .22); --cabecera: transparent; --cab-tinta: var(--v-texto); --cab-suave: var(--v-suave); --cab-borde: var(--v-borde); --cab-hover: var(--v-placa-2);
+    --icono-fondo: rgba(20, 14, 48, .42); --cert-fondo: transparent; --miniatura: var(--v-placa-2); --grupo-fondo: var(--v-placa); --mezcla: 0%; --ok-tinta: #b4f0c3; --aviso-tinta: #ffdc9a;
+    --boton: var(--v-boton); --boton-hover: var(--v-activo); --boton-sombra: var(--v-brillo); --serif: -apple-system, BlinkMacSystemFont, sans-serif; }
+  html:root:root[data-vidrio="claro"] { --azul: #8f4322; --azul-2: #7a3c12; --oro: #8f4322; --sobre-acento: #fff; --acento-suave: rgba(190, 110, 50, .16); --rojo: #9a1b12; --peligro: #9a1b12; --peligro-suave: rgba(210, 50, 40, .14);
+    --icono-fondo: #332a5c; --ok-tinta: #1d5a31; --aviso-tinta: #6e4700; }
+  header.barra, header.portada { padding: 12px 20px; min-height: 0; }
+  header.portada { padding-bottom: 34px; }
+  header.portada .logo { width: 56px; height: 56px; }
+  header.portada .marca-inicio:has(.logo) + h1 { width: 56px; font-size: 8px; }
+  header.portada .parroquia { font-size: 24px; }
+  main { max-width: none; padding: 16px 20px 32px; }
+  .tarjeta, .seccion-exp, .grupo-acc { border-radius: 20px; }
+  .tarjeta h3, .campo label, .grupo .etq, .contador, .registro-actual span { text-transform: none; letter-spacing: 0; }
+  .tarjeta h3 { font-size: 16px; color: var(--v-texto); }
+  .campo label { font-size: 13px; font-weight: 500; }
+  .cert { text-transform: none; font-size: 13px; letter-spacing: 0; border-radius: 16px; }
+  .btn:not(.enlace), .acc { border-radius: 999px; text-transform: none; letter-spacing: 0; }
+  .acc { border-radius: 16px; }
+  .botonera { display: flex; flex-wrap: wrap; }
+  .botonera .btn { padding: 8px 13px; }
+  .btn-cab { border-radius: 999px; }
+  html:root header.portada h1, html:root[data-tema] header.portada h1 { color: var(--azul); text-transform: none; letter-spacing: .02em; }
+  .sexo button, .chip { border-radius: 999px; }
+  select, input[type=text], input[type=search], input[type=tel], input[type=email], input[type=date], input[type=time], input[type=number], textarea { border-radius: 12px; }
+  select { background-image: url("data:image/svg+xml,%3Csvg xmlns='http://www.w3.org/2000/svg' width='12' height='8'%3E%3Cpath d='M1 1.5l5 5 5-5' fill='none' stroke='%23d9cbb8' stroke-width='1.8'/%3E%3C/svg%3E"); }
+  html[data-vidrio="claro"] select { background-image: url("data:image/svg+xml,%3Csvg xmlns='http://www.w3.org/2000/svg' width='12' height='8'%3E%3Cpath d='M1 1.5l5 5 5-5' fill='none' stroke='%234a4268' stroke-width='1.8'/%3E%3C/svg%3E"); }
+  .pestanas { border-bottom: 0; gap: 6px; }
+  .pestanas button { border-radius: 999px; }
+  /* Lo que flota encima de otra cosa tiene que tapar lo de debajo */
+  .modal .caja, .ayuda-panel, #callejeroSug, .ayuda-boton, .modal .cerrar { background: var(--v-solido); }
+  .modal .caja { border-radius: 24px; }
+  .modal { background: rgba(14, 8, 36, .5); }
+  .toast { background: #fff; color: #2a1a45; }
+}

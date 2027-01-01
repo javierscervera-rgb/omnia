@@ -1,0 +1,32 @@
+# Compila la app del Mac y la prueba con webs locales y datos inventados.
+# No publica nada en la web de Omnia. Las fotos y el resultado quedan en la rama mac-pruebas.
+name: App del Mac
+on:
+  push:
+    branches: ["app-mac"]
+    paths: ["mac/**", ".github/workflows/mac.yml"]
+permissions:
+  contents: write
+jobs:
+  probar:
+    runs-on: macos-26
+    timeout-minutes: 15
+    steps:
+      - uses: actions/checkout@v4
+      - name: Compilar y probar
+        run: |
+          mkdir -p /tmp/omnia-pruebas
+          sw_vers > /tmp/omnia-pruebas/mac.txt; xcrun swiftc --version >> /tmp/omnia-pruebas/mac.txt 2>&1
+          if ! PRUEBAS=1 mac/construir.sh > /tmp/omnia-pruebas/compilar.txt 2>&1; then echo fallo > /tmp/omnia-pruebas/resultado.txt; exit 0; fi
+          mac/pruebas/preparar.sh
+          OMNIA_DIR=/tmp/omnia-pruebas mac/salida/OMNIA.app/Contents/MacOS/OMNIA > /tmp/omnia-pruebas/app.txt 2>&1 & P=$!
+          for i in $(seq 90); do kill -0 $P 2>/dev/null || break; sleep 2; done
+          kill $P 2>/dev/null || true
+          # y que también compile sin las pruebas
+          mac/construir.sh >> /tmp/omnia-pruebas/compilar.txt 2>&1 || echo "FALLO compilar sin pruebas" >> /tmp/omnia-pruebas/resultado.txt
+      - name: Guardar el resultado
+        run: |
+          cd /tmp/omnia-pruebas && git init -q -b mac-pruebas && git config user.name omnia && git config user.email omnia@users.noreply.github.com
+          git add -A && git commit -qm "Resultado de ${GITHUB_SHA}"
+          git push -qf "https://x-access-token:${{ github.token }}@github.com/${{ github.repository }}" mac-pruebas
+      - run: cat /tmp/omnia-pruebas/resultado.txt && ! grep -iq fallo /tmp/omnia-pruebas/resultado.txt

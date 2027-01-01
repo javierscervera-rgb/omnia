@@ -1,0 +1,15 @@
+@media screen {
+  html:root:root { --granate: #ffcf98; --granate-2: #ffdcb5; --suave: rgba(255, 207, 152, .16); --oro: #ffcf98; --tinta: var(--v-texto); --gris: var(--v-suave); --linea: var(--v-borde); --fondo: var(--v-campo); --papel: var(--v-placa); --sobre: #2a1a45;
+    --serif: system-ui, -apple-system, sans-serif; }
+  html:root:root[data-vidrio="claro"] { --granate: #8f4322; --granate-2: #7a3c12; --oro: #7a3c12; --sobre: #fff; --suave: rgba(190, 110, 50, .14); }
+  header { padding-top: 8px; } .volver { display: none !important; }
+  h1 { color: var(--v-texto); font-size: 1.3rem; }
+  .b, .chip { border-radius: 999px; }
+  .b:not(.pri):not(.txt) { background: var(--v-boton); box-shadow: var(--v-brillo); }
+  .lista, .rej { border-radius: 20px; }
+  .sem, nav, dialog, #cola[data-e=mal] { background: var(--v-solido); }
+  .sem { border-radius: 0; }
+  dialog { border-radius: 26px 26px 0 0; } @media (min-width: 700px) { dialog { border-radius: 26px; } }
+  dialog::backdrop { background: rgba(14, 8, 36, .5); }
+  #aviso, #cola:not([data-e=mal]) { background: #fff; color: #2a1a45; }
+}

@@ -1,0 +1,15 @@
+/* Aspecto de cristal común. Solo en pantalla: al imprimir, cada web usa sus estilos de siempre.
+   puente.js pone data-vidrio="oscuro|claro" según el tema que tenga cada web. */
+@media screen {
+  html { --v-texto: #fff; --v-suave: #e3dcf0; --v-oro: #ffcf98; --v-placa: rgba(20, 14, 48, .30); --v-placa-2: rgba(255, 255, 255, .10);
+    --v-campo: rgba(20, 14, 48, .42); --v-borde: rgba(255, 255, 255, .20); --v-solido: #332a5c; --v-boton: linear-gradient(rgba(255, 255, 255, .22), rgba(255, 255, 255, .08));
+    --v-activo: linear-gradient(rgba(255, 255, 255, .46), rgba(255, 255, 255, .18)); --v-brillo: inset 0 1px 0 rgba(255, 255, 255, .30); }
+  html[data-vidrio="claro"] { --v-texto: #1f1838; --v-suave: #4a4268; --v-oro: #7a3c12; --v-placa: rgba(255, 255, 255, .46); --v-placa-2: rgba(255, 255, 255, .55);
+    --v-campo: rgba(255, 255, 255, .66); --v-borde: rgba(40, 28, 84, .22); --v-solido: #f3effb; --v-boton: linear-gradient(rgba(255, 255, 255, .85), rgba(255, 255, 255, .45));
+    --v-activo: linear-gradient(#fff, rgba(255, 255, 255, .72)); --v-brillo: inset 0 1px 0 #fff; }
+  html, body { background: transparent !important; }
+  ::-webkit-scrollbar { width: 9px; height: 9px; }
+  ::-webkit-scrollbar-track, ::-webkit-scrollbar-corner { background: transparent; }
+  ::-webkit-scrollbar-thumb { background: var(--v-borde); border-radius: 9px; }
+  option, optgroup { background: var(--v-solido); color: var(--v-texto); }
+}

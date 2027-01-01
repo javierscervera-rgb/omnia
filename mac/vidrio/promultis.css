@@ -1,0 +1,41 @@
+@media screen {
+  html:root:root { --fondo: var(--v-solido); --superficie: var(--v-placa); --superficie-2: var(--v-placa-2); --borde: var(--v-borde); --texto: var(--v-texto); --texto-suave: var(--v-suave);
+    --acento: var(--v-oro); --acento-suave: rgba(255, 207, 152, .18); --peligro: #ffc2b8; --peligro-suave: rgba(255, 110, 90, .22); --aviso: #ffdc9a; --aviso-suave: rgba(255, 190, 70, .18);
+    --ok: #b4f0c3; --ok-suave: rgba(80, 210, 120, .18); --verde-wa: #8be8ab; --radio: 20px; --sombra: none; }
+  html:root:root[data-vidrio="claro"] { --acento-suave: rgba(190, 110, 50, .16); --peligro: #9a1b12; --peligro-suave: rgba(210, 50, 40, .14); --aviso: #6e4700; --aviso-suave: rgba(240, 170, 30, .22);
+    --ok: #1d5a31; --ok-suave: rgba(40, 150, 80, .16); --verde-wa: #0f6a34; }
+  .lateral { background: transparent; border-right-color: var(--v-borde); }
+  .barra-movil { background: var(--v-solido); }
+  .nav a { border: 1px solid transparent; border-radius: 999px; }
+  .nav a.activo { background: var(--v-activo); color: var(--v-texto); border-color: var(--v-borde); box-shadow: var(--v-brillo); }
+  .principal { max-width: none; padding: 1.25rem 1.5rem 3rem; }
+  .boton, .anios button, .pastilla:not(g), .boton-tel, .ley-boton { border-radius: 999px; }
+  .boton { background: var(--v-boton); box-shadow: var(--v-brillo); }
+  .boton:hover { background: var(--v-activo); }
+  .boton.primario { background: var(--v-oro); border-color: var(--v-oro); color: #2a1a45; }
+  html[data-vidrio="claro"] .boton.primario, html[data-vidrio="claro"] .anios button.activo, html[data-vidrio="claro"] .pastilla.activo { color: #fff; }
+  .anios button.activo, .pastilla.activo { background: var(--v-oro); border-color: var(--v-oro); color: #2a1a45; }
+  input, select, textarea { background: var(--v-campo); border-radius: 12px; }
+  ::placeholder { color: var(--v-suave); opacity: .8; }
+  .pestanas { border-bottom: 0; gap: .35rem; }
+  .pestanas button { border: 1px solid transparent; border-radius: 999px; color: var(--v-texto); }
+  .pestanas button.activa { background: var(--v-activo); border-color: var(--v-borde); color: var(--v-texto); box-shadow: var(--v-brillo); }
+  .cifra { border: 1px solid var(--v-borde); border-radius: 16px; }
+  /* Lo que flota encima de otra cosa tiene que tapar lo de debajo */
+  dialog, .tabla-pegar thead th, .rejilla thead th, .rejilla thead tr:first-child th, .rejilla th.letra, .rejilla th.num-fila, .rejilla th.esquina,
+  .mapa-completo, .direccion-mapa.mapa-completo, .barra-movil .cumples .caja-cumples { background: var(--v-solido); }
+  dialog { border-radius: 26px; }
+  dialog::backdrop { background: rgba(14, 8, 36, .45); }
+  .aviso-flotante { background: #fff; color: #2a1a45; }
+  .pastilla rect, .etiqueta-vinculo rect, .etiqueta-vinculo.familiar rect { fill: var(--v-solido); }
+  .pastilla.familia rect { fill: #5b3f5e; }
+  html[data-vidrio="claro"] .pastilla.familia rect { fill: #f6e3d3; }
+  .asa path { stroke: #2a1a45; }
+  .l-vinculo.politica { stroke: #c9b0ff; } .ley.politica, .etiqueta-vinculo.politica { color: #c9b0ff; }
+  .l-vinculo.amistad { stroke: #7fe0c8; } .ley.amistad, .etiqueta-vinculo.amistad { color: #7fe0c8; }
+  .l-vinculo.espiritual { stroke: #ffc15e; } .ley.espiritual, .etiqueta-vinculo.espiritual { color: #ffc15e; }
+  html[data-vidrio="claro"] .l-vinculo.espiritual { stroke: #7a4f00; } html[data-vidrio="claro"] .ley.espiritual, html[data-vidrio="claro"] .etiqueta-vinculo.espiritual { color: #7a4f00; }
+  html[data-vidrio="claro"] .l-vinculo.politica { stroke: #5b3f96; } html[data-vidrio="claro"] .ley.politica, html[data-vidrio="claro"] .etiqueta-vinculo.politica { color: #5b3f96; }
+  html[data-vidrio="claro"] .l-vinculo.amistad { stroke: #1f6354; } html[data-vidrio="claro"] .ley.amistad, html[data-vidrio="claro"] .etiqueta-vinculo.amistad { color: #1f6354; }
+  .selector-tema button.activo { background: var(--v-activo); }
+}
