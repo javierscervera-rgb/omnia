@@ -356,6 +356,13 @@ final class Panel: NSObject, NSWindowDelegate, WKNavigationDelegate, WKUIDelegat
         guard datos.id == "promultis", u.scheme == "https", let h = u.host else { return false }
         return h.hasSuffix(".cloudflareaccess.com") || h == "dash.cloudflare.com"
     }
+    /// Si se entra en el navegador, la sesión se queda allí y la app no la ve: mejor avisar que salir.
+    func entradaAjena(_ u: URL) -> Bool {
+        datos.id == "promultis" && ["accounts.google.com", "github.com", "appleid.apple.com"].contains(u.host ?? "")
+    }
+    private func avisoEntrada() {
+        aviso("Dentro de la app no se puede entrar con Google, GitHub ni Apple. Pulsa la flecha de recargar, escribe tu correo en la primera pantalla, pide el código y cópialo aquí. El enlace del correo no sirve: se abre en el navegador.")
+    }
     private static func fuera(_ u: URL) {
         if ["http", "https", "mailto", "tel", "facetime"].contains(u.scheme ?? "") { NSWorkspace.shared.open(u) }
     }
@@ -368,8 +375,7 @@ final class Panel: NSObject, NSWindowDelegate, WKNavigationDelegate, WKUIDelegat
         d(.cancel)
         if datos.id == "certificados", u.host == "accounts.google.com", u.path.hasPrefix("/o/oauth2") {
             Task { await reconectarGoogle(u) }
-        } else if datos.id == "promultis", u.host == "accounts.google.com" {
-            aviso("Google no permite entrar con su botón desde dentro de una app. Vuelve con la flecha de recargar, escribe tu correo, pide el código y cópialo aquí. El enlace del correo no sirve: se abre en el navegador.")
+        } else if entradaAjena(u) { avisoEntrada()
         } else { Panel.fuera(u) }
     }
 
@@ -393,7 +399,7 @@ final class Panel: NSObject, NSWindowDelegate, WKNavigationDelegate, WKUIDelegat
 
     func webView(_ w: WKWebView, createWebViewWith c: WKWebViewConfiguration, for a: WKNavigationAction, windowFeatures f: WKWindowFeatures) -> WKWebView? {
         guard let u = a.request.url, propia(u) || u.absoluteString == "about:blank" || u.absoluteString.isEmpty else {
-            if let u = a.request.url { Panel.fuera(u) }
+            if let u = a.request.url { if entradaAjena(u) { avisoEntrada() } else { Panel.fuera(u) } }
             return nil
         }
         let p = Panel(datos, marco: ventana.frame.offsetBy(dx: 30, dy: -30), configuracion: c, madre: self)
