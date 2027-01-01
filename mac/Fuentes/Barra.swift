@@ -70,13 +70,12 @@ private struct Iconos: View {
     @ObservedObject var e: Estado
     let hueco: CGFloat
     let nombres: Bool
-    @Environment(\.accessibilityReduceMotion) private var quieto
     private static let lado: CGFloat = 42
     private static let crece: CGFloat = 0.55
 
     private func centro(_ i: Int) -> CGFloat { (CGFloat(i) + 0.5) * hueco }
     private func escala(_ i: Int) -> CGFloat {
-        guard let x = e.raton, !quieto else { return 1 }
+        guard let x = e.raton, !App.quieto else { return 1 }
         let d = abs(x - centro(i)) / 105
         return d >= 1 ? 1 : 1 + Iconos.crece * (cos(.pi * d) + 1) / 2
     }
@@ -119,7 +118,9 @@ private struct Iconos: View {
         .contentShape(Rectangle())
         .onContinuousHover { f in
             switch f {
-            case .active(let p): withAnimation(e.raton == nil ? .easeOut(duration: 0.14) : nil) { e.raton = p.x }
+            case .active(let p):
+                if e.raton == nil { App.uno.barraDelante() }
+                withAnimation(e.raton == nil ? .easeOut(duration: 0.14) : nil) { e.raton = p.x }
             case .ended: withAnimation(.easeOut(duration: 0.18)) { e.raton = nil }
             }
         }

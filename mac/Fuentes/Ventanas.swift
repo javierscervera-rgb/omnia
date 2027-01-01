@@ -16,17 +16,17 @@ struct Ventana {
 
     static var todas: [Ventana] = [
         Ventana(id: "misas", titulo: "Misas", simbolo: "calendar", colores: (color(0xC4303A), color(0x7A0006)), url: URL(string: "https://omnia.sansebastianmartir.es/misas/")!, css: "misas",
-                sitio: NSRect(x: 0, y: 0, width: 0.36, height: 1)),
+                sitio: NSRect(x: 0, y: 0.6, width: 0.28, height: 0.4)),
         Ventana(id: "camaras", titulo: "Cámaras", simbolo: "video.fill", colores: (color(0x5B9BE8), color(0x1F4FA3)), url: URL(string: "https://omnia.sansebastianmartir.es/")!, css: "omnia",
-                sitio: NSRect(x: 0.36, y: 0, width: 0.38, height: 0.52)),
+                sitio: NSRect(x: 0.28, y: 0.6, width: 0.28, height: 0.4)),
         Ventana(id: "kiosco", titulo: "Kiosco", simbolo: "hand.tap.fill", colores: (color(0xFFA24D), color(0xD45F10)), url: URL(string: "https://www.sansebastianmartir.es/kiosk/")!, lienzo: NSSize(width: 1280, height: 720),
-                sitio: NSRect(x: 0.36, y: 0.52, width: 0.38, height: 0.48)),
+                sitio: NSRect(x: 0.56, y: 0.6, width: 0.28, height: 0.4)),
         Ventana(id: "pantalla", titulo: "Pantalla", simbolo: "tv.fill", colores: (color(0x8F7BEA), color(0x4A33A8)), url: URL(string: "https://www.sansebastianmartir.es/pantalla/")!, lienzo: NSSize(width: 1080, height: 1920),
-                sitio: NSRect(x: 0.74, y: 0, width: 0.26, height: 0.8)),
+                sitio: NSRect(x: 0.84, y: 0.6, width: 0.16, height: 0.4)),
         Ventana(id: "promultis", titulo: "Promultis", simbolo: "person.2.fill", colores: (color(0x3CC2A4), color(0x0E7564)), url: URL(string: "https://promultis.sansebastianmartir.es/")!, css: "promultis",
-                sitio: NSRect(x: 0, y: 0, width: 0.56, height: 1)),
+                sitio: NSRect(x: 0, y: 0, width: 0.56, height: 0.6)),
         Ventana(id: "certificados", titulo: "Certificados", simbolo: "doc.text.fill", colores: (color(0xE0B04C), color(0x96690F)), url: URL(string: "https://certificados.herramientasacerdotal.es/")!, css: "certificados",
-                sitio: NSRect(x: 0.56, y: 0, width: 0.44, height: 1)),
+                sitio: NSRect(x: 0.56, y: 0, width: 0.44, height: 0.6)),
     ]
 }
 
@@ -53,10 +53,12 @@ enum Memoria {
     static var aspecto: String { get { d.string(forKey: "aspecto") ?? "noche" } set { d.set(newValue, forKey: "aspecto") } }
     static func marco(_ id: String) -> NSRect? { d.string(forKey: "marco." + id).map(NSRectFromString) }
     static func guardar(marco: NSRect, _ id: String) { d.set(NSStringFromRect(marco), forKey: "marco." + id) }
-    static func minimizada(_ id: String) -> Bool {
-        if let v = d.object(forKey: "minimizada." + id) as? Bool { return v }
-        // La primera vez se abren Promultis y Certificados. Las otras cuatro esperan en la barra.
-        return !["promultis", "certificados"].contains(id)
+    static func minimizada(_ id: String) -> Bool { d.bool(forKey: "minimizada." + id) }
+    /// Los sitios de cuando había dos pantallas se pisarían entre sí: la primera vez se reparten las seis.
+    static func estrenarReparto() {
+        guard d.integer(forKey: "reparto") < 2 else { return }
+        olvidarSitios()
+        d.set(2, forKey: "reparto")
     }
     static func guardar(minimizada: Bool, _ id: String) { d.set(minimizada, forKey: "minimizada." + id) }
     static func olvidarSitios() { for id in Ventana.todas.map(\.id) + ["barra"] { d.removeObject(forKey: "marco." + id) } }

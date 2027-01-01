@@ -204,7 +204,7 @@ final class Panel: NSObject, NSWindowDelegate, WKNavigationDelegate, WKUIDelegat
         minimizada = si
         Memoria.guardar(minimizada: si, datos.id)
         NotificationCenter.default.post(name: .cambio, object: nil)
-        guard animado, !NSWorkspace.shared.accessibilityDisplayShouldReduceMotion, let boton = App.uno.boton(datos.id) else {
+        guard animado, !App.quieto, let boton = App.uno.boton(datos.id) else {
             if si { ventana.orderOut(nil) } else { ventana.makeKeyAndOrderFront(nil) }
             return
         }
@@ -255,7 +255,7 @@ final class Panel: NSObject, NSWindowDelegate, WKNavigationDelegate, WKUIDelegat
 
     @objc func alternarAmpliada() {
         guard !minimizada, !animando else { return }
-        let animar = !NSWorkspace.shared.accessibilityDisplayShouldReduceMotion
+        let animar = !App.quieto
         if let antes = antesDeAmpliar {
             ampliada = false
             antesDeAmpliar = nil
@@ -313,7 +313,7 @@ final class Panel: NSObject, NSWindowDelegate, WKNavigationDelegate, WKUIDelegat
         case "imprimirPDF", "verPDF":
             guard let t = d["datos"] as? String, let b = Data(base64Encoded: t), let pdf = PDFDocument(data: b) else { return aviso("No se pudo preparar el PDF.") }
             let nombre = d["nombre"] as? String ?? datos.titulo
-            if tipo == "verPDF" { VisorPDF.abrir(pdf, nombre: nombre) } else { VisorPDF.imprimir(pdf, nombre: nombre, en: ventana) }
+            if tipo == "verPDF" { VisorPDF.abrir(pdf, nombre: nombre) } else { asomar(); VisorPDF.imprimir(pdf, nombre: nombre, en: ventana) }
         case "google":
             guard origen == Ventana.todas.first(where: { $0.id == "certificados" })?.url.origen, let id = d["id"] as? Int else { return }
             Task { await google(id: id, scope: d["scope"] as? String ?? "", correo: d["correo"] as? String ?? "", silencio: d["silencio"] as? Bool ?? false) }
@@ -357,6 +357,7 @@ final class Panel: NSObject, NSWindowDelegate, WKNavigationDelegate, WKUIDelegat
     // MARK: Imprimir
 
     private func imprimirWeb(titulo: String) {
+        asomar()
         let info = NSPrintInfo.shared.copy() as! NSPrintInfo
         info.paperSize = NSSize(width: 595.28, height: 841.89)
         info.topMargin = 28; info.bottomMargin = 28; info.leftMargin = 28; info.rightMargin = 28
@@ -434,7 +435,14 @@ final class Panel: NSObject, NSWindowDelegate, WKNavigationDelegate, WKUIDelegat
     }
     func webViewDidClose(_ w: WKWebView) { if madre != nil { ventana.close() } }
 
+    /// Si la web pregunta algo con la ventana minimizada, la ventana vuelve: si no, el aviso no se vería.
+    private func asomar() {
+        if minimizada { minimizar(false, animado: false) }
+        ventana.orderFront(nil)
+    }
+
     private func alerta(_ texto: String, _ botones: [String]) -> NSAlert {
+        asomar()
         let a = NSAlert()
         a.messageText = datos.titulo
         a.informativeText = texto
@@ -458,6 +466,7 @@ final class Panel: NSObject, NSWindowDelegate, WKNavigationDelegate, WKUIDelegat
         a.beginSheetModal(for: ventana) { k($0 == .alertFirstButtonReturn ? campo.stringValue : nil) }
     }
     func webView(_ w: WKWebView, runOpenPanelWith p: WKOpenPanelParameters, initiatedByFrame f: WKFrameInfo, completionHandler k: @escaping @MainActor ([URL]?) -> Void) {
+        asomar()
         let o = NSOpenPanel()
         o.allowsMultipleSelection = p.allowsMultipleSelection
         o.canChooseDirectories = p.allowsDirectories

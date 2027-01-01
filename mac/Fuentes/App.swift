@@ -30,6 +30,7 @@ final class App: NSObject, NSApplicationDelegate, NSMenuItemValidation, NSWindow
         #if PRUEBAS
         Pruebas.preparar()
         #endif
+        Memoria.estrenarReparto()
         aplicarAspecto()
         menus()
         montarBarra()
@@ -121,7 +122,7 @@ final class App: NSObject, NSApplicationDelegate, NSMenuItemValidation, NSWindow
     private func pintarBarra() { cristalBarra.poner(claro: NSApp.effectiveAppearance.bestMatch(from: [.aqua, .darkAqua]) == .aqua) }
     func anchoBarra(_ a: CGFloat) {
         var f = barra.frame
-        f.size.width = min(max(App.anchoMinimo, a), (barra.screen?.visibleFrame.maxX ?? .infinity) - f.minX)
+        f.size.width = min(max(App.anchoMinimo, a), (barra.screen?.visibleFrame.maxX ?? 10000) - App.hueco - f.minX)
         barra.setFrame(f, display: true)
         guardarBarra()
     }
@@ -133,6 +134,18 @@ final class App: NSObject, NSApplicationDelegate, NSMenuItemValidation, NSWindow
     func boton(_ id: String) -> NSRect? {
         guard let r = estado.botones[id], r.width > 1, barra.isVisible else { return nil }
         return NSRect(x: barra.frame.minX + r.minX, y: barra.frame.maxY - r.maxY, width: r.width, height: r.height)
+    }
+
+    /// Los iconos crecen por encima de las ventanas.
+    func barraDelante() { barra.orderFront(nil) }
+
+    /// Quien pide al Mac «Reducir movimiento» no ve ni el efecto Aladino ni los iconos creciendo.
+    static var quieto: Bool {
+        #if PRUEBAS
+        return false
+        #else
+        return NSWorkspace.shared.accessibilityDisplayShouldReduceMotion
+        #endif
     }
 
     @objc private func refrescar() { estado.minimizadas = Set(paneles.filter(\.minimizada).map(\.datos.id)) }
@@ -234,4 +247,6 @@ final class App: NSObject, NSApplicationDelegate, NSMenuItemValidation, NSWindow
 final class VentanaBarra: VentanaLibre {
     override var canBecomeKey: Bool { false }
     override var canBecomeMain: Bool { false }
+    /// El aire transparente de arriba queda bajo la barra de menús: que el sistema no la empuje hacia abajo.
+    override func constrainFrameRect(_ r: NSRect, to s: NSScreen?) -> NSRect { r }
 }

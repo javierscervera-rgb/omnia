@@ -58,6 +58,44 @@ enum Pruebas {
                 let r = await js(id, "return document.adoptedStyleSheets.length + '|' + document.documentElement.dataset.vidrio + '|' + getComputedStyle(document.body).backgroundColor + '|' + document.body.innerText.length")
                 apunta("cristal en \(id)", "\(r ?? "")".hasPrefix("1|oscuro|rgba(0, 0, 0, 0)"), r ?? "nada")
             }
+            // Efecto Aladino, despacio para la foto
+            apunta("la barra tiene los seis botones", Ventana.todas.allSatisfy { App.uno.boton($0.id) != nil })
+            let sitio = panel("misas").ventana.frame
+            Genio.duracion = 6
+            panel("misas").minimizar(true)
+            await foto("7-aladino")
+            await espera(7)
+            apunta("minimizar en la barra", panel("misas").minimizada && !panel("misas").ventana.isVisible)
+            App.uno.pulsar("misas")
+            await foto("7b-aladino-sale")
+            await espera(7)
+            apunta("volver a su sitio", !panel("misas").minimizada && panel("misas").ventana.isVisible && panel("misas").ventana.frame == sitio)
+            Genio.duracion = 0.45
+            App.uno.pulsar("certificados"); await espera(1)
+            apunta("el botón trae al frente", panel("certificados").ventana.isVisible && !panel("certificados").minimizada)
+            App.uno.pulsar("certificados"); await espera(2)
+            apunta("el botón minimiza la de delante", panel("certificados").minimizada)
+            App.uno.minimizarTodo(); await espera(2)
+            apunta("minimizar todo", App.uno.paneles.allSatisfy { $0.minimizada && !$0.ventana.isVisible })
+            App.uno.minimizarTodo(); await espera(2)
+            apunta("mostrar todo", App.uno.paneles.allSatisfy { !$0.minimizada && $0.ventana.isVisible })
+            await foto("11-todas")
+            solo("misas")
+            for (n, a) in [("12-barra-media", 640.0), ("13-barra-iconos", 100.0)] {
+                App.uno.anchoBarra(a); await foto(n)
+                apunta("barra de \(Int(a))", Ventana.todas.allSatisfy { App.uno.boton($0.id) != nil })
+            }
+            App.uno.barraDelante(); App.uno.estado.raton = 72; await foto("14-dock-iconos"); App.uno.estado.raton = nil
+            App.uno.anchoBarra(2000)
+            App.uno.estado.raton = 123; await foto("15-dock"); App.uno.estado.raton = nil
+            // Un aviso con la ventana minimizada la trae de vuelta
+            solo("misas")
+            let ta = Task { await js("promultis", "return confirm('¿Seguro?')") }
+            await espera(2)
+            let ha = panel("promultis").ventana.attachedSheet
+            apunta("un aviso recupera la ventana minimizada", ha != nil && !panel("promultis").minimizada && panel("promultis").ventana.isVisible)
+            if let ha { panel("promultis").ventana.endSheet(ha, returnCode: .cancel) }
+            _ = await ta.value
             solo("promultis", "certificados")
             await foto("2-despacho")
 
@@ -132,37 +170,6 @@ enum Pruebas {
             if let s = panel("promultis").ventana.attachedSheet { panel("promultis").ventana.endSheet(s, returnCode: .cancel); s.orderOut(nil) }
             await espera(1)
 
-            // Efecto Aladino, despacio para la foto
-            apunta("la barra tiene los seis botones", Ventana.todas.allSatisfy { App.uno.boton($0.id) != nil })
-            let sitio = panel("promultis").ventana.frame
-            Genio.duracion = 6
-            App.uno.estado.objectWillChange.send()
-            panel("promultis").minimizar(true)
-            await foto("7-aladino")
-            await espera(7)
-            apunta("minimizar en la barra", panel("promultis").minimizada && !panel("promultis").ventana.isVisible)
-            App.uno.pulsar("promultis")
-            await foto("7b-aladino-sale")
-            await espera(7)
-            apunta("volver a su sitio", !panel("promultis").minimizada && panel("promultis").ventana.isVisible && panel("promultis").ventana.frame == sitio)
-            Genio.duracion = 0.45
-            App.uno.pulsar("certificados"); await espera(1)
-            apunta("el botón trae al frente", panel("certificados").ventana.isVisible && !panel("certificados").minimizada)
-            App.uno.pulsar("certificados"); await espera(2)
-            apunta("el botón minimiza la de delante", panel("certificados").minimizada)
-            App.uno.minimizarTodo(); await espera(2)
-            apunta("minimizar todo", App.uno.paneles.allSatisfy { $0.minimizada && !$0.ventana.isVisible })
-            App.uno.minimizarTodo(); await espera(2)
-            apunta("mostrar todo", App.uno.paneles.allSatisfy { !$0.minimizada && $0.ventana.isVisible })
-            await foto("11-todas")
-            solo("promultis", "certificados")
-            for (n, a) in [("12-barra-media", 640.0), ("13-barra-iconos", 100.0)] {
-                App.uno.anchoBarra(a); await foto(n)
-                apunta("barra de \(Int(a))", Ventana.todas.allSatisfy { App.uno.boton($0.id) != nil })
-            }
-            App.uno.estado.raton = 130; await foto("14-dock-iconos"); App.uno.estado.raton = nil
-            App.uno.anchoBarra(2000)
-            App.uno.estado.raton = 205; await foto("15-dock"); App.uno.estado.raton = nil
             panel("certificados").alternarAmpliada()
             await foto("8-ampliada")
             panel("certificados").alternarAmpliada()
