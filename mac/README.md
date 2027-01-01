@@ -1,7 +1,8 @@
 # OMNIA para el Mac
 
-App con ventanas de cristal que flotan sobre el escritorio. Dos pantallas: **Templo** (Misas, Cámaras,
-Kiosco y Pantalla) y **Despacho** (Promultis y Certificados).
+App con seis ventanas de cristal que flotan sobre el escritorio: Misas, Cámaras, Kiosco, Pantalla, Promultis y
+Certificados. Cada una se minimiza en su botón de la barra con efecto Aladino (`Fuentes/Genio.swift`). La barra se
+estrecha hasta quedarse en iconos, que crecen al pasar el ratón como en el Dock.
 
 Cada ventana abre la web de verdad y solo le cambia el aspecto (`vidrio/*.css`). Por eso conserva todas
 sus funciones, los datos son los mismos y se puede seguir desde el navegador en cualquier momento.

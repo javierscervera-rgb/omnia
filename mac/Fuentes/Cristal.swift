@@ -54,10 +54,13 @@ final class Cristal: NSView {
 
     @objc private func pintar() {
         // Con la transparencia al máximo queda el tinte justo para que el texto se lea.
-        let alfa = 0.88 - 0.70 * Memoria.transparencia
-        let color = claro ? NSColor(srgbRed: 0.96, green: 0.94, blue: 1, alpha: alfa) : NSColor(srgbRed: 0.16, green: 0.10, blue: 0.34, alpha: alfa)
         tinte.layer?.backgroundColor = color.cgColor
         tinte.layer?.borderColor = NSColor(white: 1, alpha: claro ? 0.7 : 0.28).cgColor
+    }
+
+    var color: NSColor {
+        let alfa = 0.88 - 0.70 * Memoria.transparencia
+        return claro ? NSColor(srgbRed: 0.96, green: 0.94, blue: 1, alpha: alfa) : NSColor(srgbRed: 0.16, green: 0.10, blue: 0.34, alpha: alfa)
     }
 }
 

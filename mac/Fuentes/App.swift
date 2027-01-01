@@ -4,7 +4,7 @@ import WebKit
 
 @main
 @MainActor
-final class App: NSObject, NSApplicationDelegate, NSMenuItemValidation {
+final class App: NSObject, NSApplicationDelegate, NSMenuItemValidation, NSWindowDelegate {
     static let uno = App()
     static func main() {
         let a = NSApplication.shared
@@ -15,11 +15,15 @@ final class App: NSObject, NSApplicationDelegate, NSMenuItemValidation {
 
     private(set) var paneles: [Panel] = []
     let estado = Estado()
-    private var barra: VentanaLibre!
-    private let cristalBarra = Cristal(radio: 31)
+    private var barra: VentanaBarra!
+    private let cristalBarra = Cristal(radio: 28)
     private var icono: NSStatusItem?
     private var observador: NSKeyValueObservation?
-    static let altoBarra: CGFloat = 62
+    static let altoBarra: CGFloat = 78
+    /// Lo justo para los seis iconos.
+    static let anchoMinimo: CGFloat = 336
+    /// Aire transparente encima y debajo de la barra, para que los iconos puedan crecer fuera de ella.
+    static let aire: CGFloat = 56
     static let hueco: CGFloat = 14
 
     func applicationDidFinishLaunching(_ n: Notification) {
@@ -32,12 +36,12 @@ final class App: NSObject, NSApplicationDelegate, NSMenuItemValidation {
         for v in Ventana.todas {
             let p = Panel(v, marco: Memoria.marco(v.id).flatMap(dentro) ?? sitio(de: v))
             paneles.append(p)
-            if Memoria.plegada(v.id) { p.plegar(true, animado: false) }
+            if Memoria.minimizada(v.id) { p.minimizar(true, animado: false) }
         }
         NotificationCenter.default.addObserver(self, selector: #selector(refrescar), name: .cambio, object: nil)
         observador = NSApp.observe(\.effectiveAppearance) { [weak self] _, _ in Task { @MainActor in self?.pintarBarra() } }
         refrescar()
-        ir(a: Memoria.pantalla)
+        mostrar()
         NSApp.activate(ignoringOtherApps: true)
         #if PRUEBAS
         Pruebas.empezar()
@@ -51,10 +55,11 @@ final class App: NSObject, NSApplicationDelegate, NSMenuItemValidation {
     // MARK: Colocar
 
     private var pantallaMac: NSRect { (NSScreen.main ?? NSScreen.screens[0]).visibleFrame }
-    /// Todo lo que queda debajo de la barra.
+    /// Lo que deja libre la barra: si está arriba del todo, lo de debajo; si no, la pantalla entera.
     func zonaLibre(en s: NSScreen?) -> NSRect {
         let p = s?.visibleFrame ?? pantallaMac, h = App.hueco
-        return NSRect(x: p.minX + h, y: p.minY + h, width: p.width - 2 * h, height: p.height - App.altoBarra - 3 * h)
+        let b = vidrioBarra, arriba = b.intersects(p) && b.maxY > p.maxY - 90 ? App.altoBarra + h : 0
+        return NSRect(x: p.minX + h, y: p.minY + h, width: p.width - 2 * h, height: p.height - 2 * h - arriba)
     }
     private func sitio(de v: Ventana) -> NSRect {
         let z = zonaLibre(en: nil), h = App.hueco, s = v.sitio
@@ -73,7 +78,8 @@ final class App: NSObject, NSApplicationDelegate, NSMenuItemValidation {
     }
     @objc func colocarTodo() {
         Memoria.olvidarSitios()
-        barra.setFrame(marcoBarra, display: true)
+        barra.setFrame(conAire(marcoBarra), display: true)
+        orientarBarra()
         for p in paneles { p.colocar(sitio(de: p.datos)) }
         mostrar()
     }
@@ -84,10 +90,20 @@ final class App: NSObject, NSApplicationDelegate, NSMenuItemValidation {
         let p = pantallaMac
         return NSRect(x: p.minX + App.hueco, y: p.maxY - App.hueco - App.altoBarra, width: p.width - 2 * App.hueco, height: App.altoBarra)
     }
+    private func conAire(_ r: NSRect) -> NSRect { r.insetBy(dx: 0, dy: -App.aire) }
+    /// La barra que se ve, sin el aire.
+    private var vidrioBarra: NSRect { barra.frame.insetBy(dx: 0, dy: App.aire) }
+    private func orientarBarra() {
+        let p = barra.screen?.visibleFrame ?? pantallaMac, si = barra.frame.midY < p.midY
+        if estado.haciaArriba != si { estado.haciaArriba = si }
+    }
     private func montarBarra() {
-        barra = VentanaLibre(marco: marcoBarra, redimensionable: false)
+        barra = VentanaBarra(marco: conAire(Memoria.marco("barra").flatMap(dentro) ?? marcoBarra), redimensionable: true)
         barra.title = "OMNIA"
         barra.isMovableByWindowBackground = true
+        barra.minSize = NSSize(width: App.anchoMinimo, height: App.altoBarra + 2 * App.aire)
+        barra.maxSize = NSSize(width: 10000, height: App.altoBarra + 2 * App.aire)
+        barra.delegate = self
         let raiz = NSView(frame: NSRect(origin: .zero, size: barra.frame.size))
         barra.contentView = raiz
         let contenido = NSHostingView(rootView: Barra(e: estado))
@@ -96,33 +112,48 @@ final class App: NSObject, NSApplicationDelegate, NSMenuItemValidation {
             v.autoresizingMask = [.width, .height]
             raiz.addSubview(v)
         }
+        cristalBarra.frame = raiz.bounds.insetBy(dx: 0, dy: App.aire)
+        // La sombra la marcaría también alrededor del aire.
+        barra.hasShadow = false
+        orientarBarra()
         pintarBarra()
     }
     private func pintarBarra() { cristalBarra.poner(claro: NSApp.effectiveAppearance.bestMatch(from: [.aqua, .darkAqua]) == .aqua) }
-    @objc private func refrescar() { estado.plegadas = Set(paneles.filter(\.plegada).map(\.datos.id)) }
-
-    private var visibles: [Panel] { paneles.filter { $0.datos.pantalla == estado.pantalla } }
-
-    func ir(a p: Pantalla) {
-        estado.pantalla = p
-        Memoria.pantalla = p
-        for x in paneles where x.datos.pantalla != p { x.ventana.orderOut(nil) }
-        mostrar()
+    func anchoBarra(_ a: CGFloat) {
+        var f = barra.frame
+        f.size.width = min(max(App.anchoMinimo, a), (barra.screen?.visibleFrame.maxX ?? .infinity) - f.minX)
+        barra.setFrame(f, display: true)
+        guardarBarra()
     }
+    private func guardarBarra() { Memoria.guardar(marco: vidrioBarra, "barra") }
+    func windowDidMove(_ n: Notification) { guardarBarra(); orientarBarra() }
+    func windowDidEndLiveResize(_ n: Notification) { guardarBarra() }
+
+    /// Dónde está en la pantalla del Mac el botón de una ventana.
+    func boton(_ id: String) -> NSRect? {
+        guard let r = estado.botones[id], r.width > 1, barra.isVisible else { return nil }
+        return NSRect(x: barra.frame.minX + r.minX, y: barra.frame.maxY - r.maxY, width: r.width, height: r.height)
+    }
+
+    @objc private func refrescar() { estado.minimizadas = Set(paneles.filter(\.minimizada).map(\.datos.id)) }
+
+    /// Como en el Dock: trae la ventana si no está delante y la minimiza si ya lo está.
     func pulsar(_ id: String) {
         guard let p = paneles.first(where: { $0.datos.id == id }) else { return }
-        p.alternarPliegue()
-        if !p.plegada { p.ventana.makeKeyAndOrderFront(nil) }
+        if p.minimizada { return p.minimizar(false) }
+        let delante = NSApp.orderedWindows.first { w in paneles.contains { $0.ventana === w } }
+        if delante === p.ventana { p.minimizar(true) } else { p.ventana.makeKeyAndOrderFront(nil) }
     }
-    func plegarTodo() {
-        let si = !visibles.allSatisfy(\.plegada)
-        for p in visibles { p.plegar(si) }
+    func minimizarTodo() {
+        let si = !paneles.allSatisfy(\.minimizada)
+        for p in paneles { p.minimizar(si) }
     }
     private func mostrar() {
         barra.level = Memoria.encima ? .floating : .normal
+        for p in paneles { p.subirNivel() }
+        for p in paneles where !p.minimizada { p.ventana.orderFront(nil) }
         barra.orderFront(nil)
-        for p in visibles { p.subirNivel(); p.ventana.orderFront(nil) }
-        visibles.first { !$0.plegada }?.ventana.makeKey()
+        paneles.last { !$0.minimizada }?.ventana.makeKey()
     }
 
     // MARK: Menús
@@ -156,8 +187,8 @@ final class App: NSObject, NSApplicationDelegate, NSMenuItemValidation {
             cosa("Pegar", #selector(NSText.paste(_:)), "v"), cosa("Seleccionar todo", #selector(NSText.selectAll(_:)), "a"),
         ]))
         b.addItem(menu("Ver", [
-            cosa("Templo", #selector(verTemplo), "1", .command, self), cosa("Despacho", #selector(verDespacho), "2", .command, self), .separator(),
-            cosa("Plegar o desplegar todo", #selector(menuPlegar), "0", .command, self),
+            cosa("Minimizar o mostrar todo", #selector(menuTodo), "0", .command, self),
+            cosa("Minimizar ventana", #selector(menuMinimizar), "m", .command, self),
             cosa("Recargar ventana", #selector(menuRecargar), "r", .command, self),
             cosa("Letra más grande", #selector(menuMas), "+", .command, self), cosa("Letra más pequeña", #selector(menuMenos), "-", .command, self), .separator(),
             cosa("Noche", #selector(menuAspecto(_:)), "", .command, self, "noche"), cosa("Día", #selector(menuAspecto(_:)), "", .command, self, "dia"),
@@ -165,13 +196,14 @@ final class App: NSObject, NSApplicationDelegate, NSMenuItemValidation {
             cosa("Siempre por encima de otras apps", #selector(menuEncima), "", .command, self),
             cosa("Volver a colocar las ventanas", #selector(colocarTodo), "", .command, self),
         ]))
+        b.addItem(menu("Ventanas", Ventana.todas.enumerated().map { i, v in cosa(v.titulo, #selector(menuVentana(_:)), "\(i + 1)", .command, self, v.id) }))
         NSApp.mainMenu = b
 
         // Icono arriba a la derecha, para traer las ventanas desde cualquier app.
         let s = NSStatusBar.system.statusItem(withLength: NSStatusItem.squareLength)
         s.button?.image = NSImage(systemSymbolName: "square.stack.3d.up.fill", accessibilityDescription: "OMNIA")
         let m = NSMenu()
-        for i in [cosa("Templo", #selector(traerTemplo), "", .command, self), cosa("Despacho", #selector(traerDespacho), "", .command, self),
+        for i in [cosa("Mostrar OMNIA", #selector(traer), "", .command, self),
                   cosa("Ocultar las ventanas", #selector(NSApplication.hide(_:)), "", .command, NSApp), .separator(), cosa("Salir de OMNIA", #selector(NSApplication.terminate(_:)))] { m.addItem(i) }
         s.menu = m
         icono = s
@@ -179,15 +211,15 @@ final class App: NSObject, NSApplicationDelegate, NSMenuItemValidation {
     func validateMenuItem(_ i: NSMenuItem) -> Bool {
         if i.action == #selector(menuEncima) { i.state = Memoria.encima ? .on : .off }
         if i.action == #selector(menuAspecto(_:)) { i.state = Memoria.aspecto == i.representedObject as? String ? .on : .off }
+        if i.action == #selector(menuMinimizar) { return activo != nil }
         if [#selector(menuMas), #selector(menuMenos)].contains(i.action) { return activo?.datos.lienzo == nil && activo != nil }
         return true
     }
     private var activo: Panel? { paneles.first { $0.ventana.isKeyWindow } }
-    @objc private func verTemplo() { ir(a: .templo) }
-    @objc private func verDespacho() { ir(a: .despacho) }
-    @objc private func traerTemplo() { NSApp.activate(ignoringOtherApps: true); ir(a: .templo) }
-    @objc private func traerDespacho() { NSApp.activate(ignoringOtherApps: true); ir(a: .despacho) }
-    @objc private func menuPlegar() { plegarTodo() }
+    @objc private func traer() { NSApp.activate(ignoringOtherApps: true); mostrar() }
+    @objc private func menuVentana(_ i: NSMenuItem) { if let id = i.representedObject as? String { pulsar(id) } }
+    @objc private func menuTodo() { minimizarTodo() }
+    @objc private func menuMinimizar() { activo?.minimizar(true) }
     @objc private func menuRecargar() { activo?.recargar() }
     @objc private func menuMas() { if let w = activo?.web { w.pageZoom = min(2, w.pageZoom + 0.1) } }
     @objc private func menuMenos() { if let w = activo?.web { w.pageZoom = max(0.6, w.pageZoom - 0.1) } }
@@ -196,4 +228,10 @@ final class App: NSObject, NSApplicationDelegate, NSMenuItemValidation {
     private func aplicarAspecto() {
         NSApp.appearance = Memoria.aspecto == "mac" ? nil : NSAppearance(named: Memoria.aspecto == "dia" ? .aqua : .darkAqua)
     }
+}
+
+/// La barra no se queda con el teclado: al pulsarla, se sigue escribiendo donde se estaba.
+final class VentanaBarra: VentanaLibre {
+    override var canBecomeKey: Bool { false }
+    override var canBecomeMain: Bool { false }
 }

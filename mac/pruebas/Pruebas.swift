@@ -11,7 +11,7 @@ enum Pruebas {
     static func preparar() {
         let urls = ["misas": "http://localhost:8802/misas", "camaras": "http://localhost:8802/", "promultis": "http://localhost:8803/", "certificados": "http://localhost:8801/"]
         Ventana.todas = Ventana.todas.map { v in var v = v; if let u = urls[v.id] { v.url = URL(string: u + (v.id == "misas" ? "/" : ""))! }; return v }
-        Memoria.pantalla = .templo
+        for v in Ventana.todas { Memoria.guardar(minimizada: false, v.id) }
     }
     static func apunta(_ nombre: String, _ bien: Bool, _ extra: Any = "") {
         lineas.append("\(bien ? "BIEN" : "FALLO") \(nombre) \(extra)")
@@ -36,6 +36,8 @@ enum Pruebas {
         try? i.tiffRepresentation?.write(to: u)
         for s in NSScreen.screens { try? NSWorkspace.shared.setDesktopImageURL(u, for: s) }
     }
+    /// Deja a la vista solo estas, sin animar.
+    static func solo(_ ids: String...) { for p in App.uno.paneles { p.minimizar(!ids.contains(p.datos.id), animado: false) } }
     static func empezar() {
         for p in App.uno.paneles { p.oyente = { t, d in vistos[t] = d } }
         Task {
@@ -44,6 +46,7 @@ enum Pruebas {
             for _ in 0..<20 { if "\(await js("promultis", "return document.body.innerText.length") ?? 0)" != "0" { break }; panel("promultis").inicio(); await espera(2) }
             // La contraseña se pone una vez y entran las dos ventanas de Omnia
             apunta("Omnia pide la contraseña", panel("misas").faltaClave && panel("camaras").faltaClave)
+            solo("misas", "camaras", "kiosco", "pantalla")
             await foto("0-clave")
             _ = await js("misas", "document.querySelector('#clave').value = 'inventada'; document.querySelector('form').submit()")
             await espera(6)
@@ -55,7 +58,7 @@ enum Pruebas {
                 let r = await js(id, "return document.adoptedStyleSheets.length + '|' + document.documentElement.dataset.vidrio + '|' + getComputedStyle(document.body).backgroundColor + '|' + document.body.innerText.length")
                 apunta("cristal en \(id)", "\(r ?? "")".hasPrefix("1|oscuro|rgba(0, 0, 0, 0)"), r ?? "nada")
             }
-            App.uno.ir(a: .despacho)
+            solo("promultis", "certificados")
             await foto("2-despacho")
 
             // Firma, registro y certificado de bautismo
@@ -129,12 +132,37 @@ enum Pruebas {
             if let s = panel("promultis").ventana.attachedSheet { panel("promultis").ventana.endSheet(s, returnCode: .cancel); s.orderOut(nil) }
             await espera(1)
 
-            // Plegar y ampliar
-            App.uno.plegarTodo(); await espera(1)
-            apunta("plegar todo", App.uno.paneles.filter { $0.datos.pantalla == .despacho }.allSatisfy { $0.plegada && $0.ventana.frame.height == Panel.altoTitulo })
-            await foto("7-plegado")
-            App.uno.plegarTodo(); await espera(1)
-            apunta("desplegar todo", App.uno.paneles.allSatisfy { !$0.plegada && $0.ventana.frame.height > 200 })
+            // Efecto Aladino, despacio para la foto
+            apunta("la barra tiene los seis botones", Ventana.todas.allSatisfy { App.uno.boton($0.id) != nil })
+            let sitio = panel("promultis").ventana.frame
+            Genio.duracion = 6
+            App.uno.estado.objectWillChange.send()
+            panel("promultis").minimizar(true)
+            await foto("7-aladino")
+            await espera(7)
+            apunta("minimizar en la barra", panel("promultis").minimizada && !panel("promultis").ventana.isVisible)
+            App.uno.pulsar("promultis")
+            await foto("7b-aladino-sale")
+            await espera(7)
+            apunta("volver a su sitio", !panel("promultis").minimizada && panel("promultis").ventana.isVisible && panel("promultis").ventana.frame == sitio)
+            Genio.duracion = 0.45
+            App.uno.pulsar("certificados"); await espera(1)
+            apunta("el botón trae al frente", panel("certificados").ventana.isVisible && !panel("certificados").minimizada)
+            App.uno.pulsar("certificados"); await espera(2)
+            apunta("el botón minimiza la de delante", panel("certificados").minimizada)
+            App.uno.minimizarTodo(); await espera(2)
+            apunta("minimizar todo", App.uno.paneles.allSatisfy { $0.minimizada && !$0.ventana.isVisible })
+            App.uno.minimizarTodo(); await espera(2)
+            apunta("mostrar todo", App.uno.paneles.allSatisfy { !$0.minimizada && $0.ventana.isVisible })
+            await foto("11-todas")
+            solo("promultis", "certificados")
+            for (n, a) in [("12-barra-media", 640.0), ("13-barra-iconos", 100.0)] {
+                App.uno.anchoBarra(a); await foto(n)
+                apunta("barra de \(Int(a))", Ventana.todas.allSatisfy { App.uno.boton($0.id) != nil })
+            }
+            App.uno.estado.raton = 130; await foto("14-dock-iconos"); App.uno.estado.raton = nil
+            App.uno.anchoBarra(2000)
+            App.uno.estado.raton = 205; await foto("15-dock"); App.uno.estado.raton = nil
             panel("certificados").alternarAmpliada()
             await foto("8-ampliada")
             panel("certificados").alternarAmpliada()

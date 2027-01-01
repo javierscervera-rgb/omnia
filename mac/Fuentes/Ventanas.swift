@@ -1,14 +1,11 @@
 import AppKit
 
-/// Las dos pantallas del panel y las ventanas de cada una.
-enum Pantalla: String, CaseIterable {
-    case templo = "Templo", despacho = "Despacho"
-}
-
 struct Ventana {
     let id: String
     let titulo: String
-    let pantalla: Pantalla
+    /// Icono de la barra y sus colores, de arriba abajo.
+    let simbolo: String
+    let colores: (NSColor, NSColor)
     var url: URL
     /// Hoja de cristal (vidrio/<nombre>.css). Sin hoja, la web se ve tal cual.
     var css: String?
@@ -18,19 +15,23 @@ struct Ventana {
     let sitio: NSRect
 
     static var todas: [Ventana] = [
-        Ventana(id: "misas", titulo: "Misas", pantalla: .templo, url: URL(string: "https://omnia.sansebastianmartir.es/misas/")!, css: "misas",
+        Ventana(id: "misas", titulo: "Misas", simbolo: "calendar", colores: (color(0xC4303A), color(0x7A0006)), url: URL(string: "https://omnia.sansebastianmartir.es/misas/")!, css: "misas",
                 sitio: NSRect(x: 0, y: 0, width: 0.36, height: 1)),
-        Ventana(id: "camaras", titulo: "Cámaras", pantalla: .templo, url: URL(string: "https://omnia.sansebastianmartir.es/")!, css: "omnia",
+        Ventana(id: "camaras", titulo: "Cámaras", simbolo: "video.fill", colores: (color(0x5B9BE8), color(0x1F4FA3)), url: URL(string: "https://omnia.sansebastianmartir.es/")!, css: "omnia",
                 sitio: NSRect(x: 0.36, y: 0, width: 0.38, height: 0.52)),
-        Ventana(id: "kiosco", titulo: "Kiosco", pantalla: .templo, url: URL(string: "https://www.sansebastianmartir.es/kiosk/")!, lienzo: NSSize(width: 1280, height: 720),
+        Ventana(id: "kiosco", titulo: "Kiosco", simbolo: "hand.tap.fill", colores: (color(0xFFA24D), color(0xD45F10)), url: URL(string: "https://www.sansebastianmartir.es/kiosk/")!, lienzo: NSSize(width: 1280, height: 720),
                 sitio: NSRect(x: 0.36, y: 0.52, width: 0.38, height: 0.48)),
-        Ventana(id: "pantalla", titulo: "Pantalla", pantalla: .templo, url: URL(string: "https://www.sansebastianmartir.es/pantalla/")!, lienzo: NSSize(width: 1080, height: 1920),
+        Ventana(id: "pantalla", titulo: "Pantalla", simbolo: "tv.fill", colores: (color(0x8F7BEA), color(0x4A33A8)), url: URL(string: "https://www.sansebastianmartir.es/pantalla/")!, lienzo: NSSize(width: 1080, height: 1920),
                 sitio: NSRect(x: 0.74, y: 0, width: 0.26, height: 0.8)),
-        Ventana(id: "promultis", titulo: "Promultis", pantalla: .despacho, url: URL(string: "https://promultis.sansebastianmartir.es/")!, css: "promultis",
+        Ventana(id: "promultis", titulo: "Promultis", simbolo: "person.2.fill", colores: (color(0x3CC2A4), color(0x0E7564)), url: URL(string: "https://promultis.sansebastianmartir.es/")!, css: "promultis",
                 sitio: NSRect(x: 0, y: 0, width: 0.56, height: 1)),
-        Ventana(id: "certificados", titulo: "Certificados", pantalla: .despacho, url: URL(string: "https://certificados.herramientasacerdotal.es/")!, css: "certificados",
+        Ventana(id: "certificados", titulo: "Certificados", simbolo: "doc.text.fill", colores: (color(0xE0B04C), color(0x96690F)), url: URL(string: "https://certificados.herramientasacerdotal.es/")!, css: "certificados",
                 sitio: NSRect(x: 0.56, y: 0, width: 0.44, height: 1)),
     ]
+}
+
+private func color(_ h: Int) -> NSColor {
+    NSColor(srgbRed: CGFloat(h >> 16 & 255) / 255, green: CGFloat(h >> 8 & 255) / 255, blue: CGFloat(h & 255) / 255, alpha: 1)
 }
 
 extension URL {
@@ -47,16 +48,16 @@ enum Memoria {
         get { d.object(forKey: "transparencia") as? Double ?? 0.55 }
         set { d.set(newValue, forKey: "transparencia") }
     }
-    static var pantalla: Pantalla {
-        get { Pantalla(rawValue: d.string(forKey: "pantalla") ?? "") ?? .templo }
-        set { d.set(newValue.rawValue, forKey: "pantalla") }
-    }
     static var encima: Bool { get { d.bool(forKey: "encima") } set { d.set(newValue, forKey: "encima") } }
     /// noche, dia o mac
     static var aspecto: String { get { d.string(forKey: "aspecto") ?? "noche" } set { d.set(newValue, forKey: "aspecto") } }
     static func marco(_ id: String) -> NSRect? { d.string(forKey: "marco." + id).map(NSRectFromString) }
     static func guardar(marco: NSRect, _ id: String) { d.set(NSStringFromRect(marco), forKey: "marco." + id) }
-    static func plegada(_ id: String) -> Bool { d.bool(forKey: "plegada." + id) }
-    static func guardar(plegada: Bool, _ id: String) { d.set(plegada, forKey: "plegada." + id) }
-    static func olvidarSitios() { for v in Ventana.todas { d.removeObject(forKey: "marco." + v.id); d.removeObject(forKey: "plegada." + v.id) } }
+    static func minimizada(_ id: String) -> Bool {
+        if let v = d.object(forKey: "minimizada." + id) as? Bool { return v }
+        // La primera vez se abren Promultis y Certificados. Las otras cuatro esperan en la barra.
+        return !["promultis", "certificados"].contains(id)
+    }
+    static func guardar(minimizada: Bool, _ id: String) { d.set(minimizada, forKey: "minimizada." + id) }
+    static func olvidarSitios() { for id in Ventana.todas.map(\.id) + ["barra"] { d.removeObject(forKey: "marco." + id) } }
 }

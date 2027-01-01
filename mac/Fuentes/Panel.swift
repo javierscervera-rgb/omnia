@@ -3,7 +3,7 @@ import PDFKit
 import WebKit
 
 /// Ventana sin marco del sistema que puede escribir y redimensionarse.
-final class VentanaLibre: NSWindow {
+class VentanaLibre: NSWindow {
     override var canBecomeKey: Bool { true }
     override var canBecomeMain: Bool { true }
 
@@ -18,7 +18,7 @@ final class VentanaLibre: NSWindow {
     }
 }
 
-/// Barra del título: se arrastra, y con doble clic se pliega.
+/// Barra del título: se arrastra, y con doble clic se minimiza.
 final class Asa: NSView {
     var doble: () -> Void = {}
     override var mouseDownCanMoveWindow: Bool { false }
@@ -39,11 +39,13 @@ final class Panel: NSObject, NSWindowDelegate, WKNavigationDelegate, WKUIDelegat
     let datos: Ventana
     private let cristal = Cristal(radio: Panel.radio)
     private let cuerpo = NSView()
+    private weak var asa: NSView?
     private let titulo = NSTextField(labelWithString: "")
     private var botones: [NSButton] = []
-    private(set) var plegada = false
+    private(set) var minimizada = false
+    private var animando = false
+    private var imagen: CGImage?
     private(set) var ampliada = false
-    private var altoAbierta: CGFloat = 600
     private var antesDeAmpliar: NSRect?
     private(set) var faltaClave = false
     private var descargas: [ObjectIdentifier: URL] = [:]
@@ -123,8 +125,9 @@ final class Panel: NSObject, NSWindowDelegate, WKNavigationDelegate, WKUIDelegat
 
         let asa = Asa(frame: NSRect(x: 0, y: raiz.bounds.height - Panel.altoTitulo, width: raiz.bounds.width, height: Panel.altoTitulo))
         asa.autoresizingMask = [.width, .minYMargin]
-        asa.doble = { [weak self] in self?.alternarPliegue() }
+        asa.doble = { [weak self] in self?.minimizar(true) }
         raiz.addSubview(asa)
+        self.asa = asa
 
         cuerpo.wantsLayer = true
         cuerpo.layer?.cornerRadius = Panel.radio - 6
@@ -144,7 +147,7 @@ final class Panel: NSObject, NSWindowDelegate, WKNavigationDelegate, WKUIDelegat
             ("arrow.clockwise", "Volver al inicio y recargar", #selector(recargar)),
             ("arrow.up.left.and.arrow.down.right", "Ampliar o reducir", #selector(alternarAmpliada)),
         ]
-        acciones.append(madre == nil ? ("chevron.up", "Plegar o desplegar", #selector(pulsarPliegue)) : ("xmark", "Cerrar", #selector(cerrar)))
+        acciones.append(madre == nil ? ("minus", "Minimizar en la barra", #selector(pulsarMinimizar)) : ("xmark", "Cerrar", #selector(cerrar)))
         botones = acciones.map { simbolo, texto, sel in
             let b = NSButton(image: NSImage(systemSymbolName: simbolo, accessibilityDescription: texto)!, target: self, action: sel)
             b.isBordered = false
@@ -186,45 +189,72 @@ final class Panel: NSObject, NSWindowDelegate, WKNavigationDelegate, WKUIDelegat
         web.pageZoom = cuerpo.bounds.width / l.width
     }
 
-    // MARK: Plegar, ampliar y colocar
+    // MARK: Minimizar, ampliar y colocar
 
     func inicio() { web.load(URLRequest(url: datos.url)) }
     @objc func recargar() { madre == nil ? inicio() : { _ = web.reload() }() }
-    @objc private func pulsarPliegue() { alternarPliegue() }
+    @objc private func pulsarMinimizar() { minimizar(true) }
     @objc private func cerrar() { ventana.close() }
-    func alternarPliegue() { plegar(!plegada) }
 
-    func plegar(_ si: Bool, animado: Bool = true) {
-        guard si != plegada, madre == nil else { return }
-        plegada = si
-        var f = ventana.frame
-        if si {
-            altoAbierta = f.height
-            ventana.minSize.height = Panel.altoTitulo
-            f.origin.y += f.height - Panel.altoTitulo
-            f.size.height = Panel.altoTitulo
-            cuerpo.isHidden = true
-            cuerpo.autoresizingMask = [.width]
-        } else {
-            f.origin.y -= altoAbierta - f.height
-            f.size.height = altoAbierta
-            if let p = (ventana.screen ?? NSScreen.main)?.visibleFrame { f.origin.y = max(f.origin.y, p.minY) }
-        }
-        ventana.setFrame(f, display: true, animate: animado && !NSWorkspace.shared.accessibilityDisplayShouldReduceMotion)
-        if !si {
-            cuerpo.frame = NSRect(x: 6, y: 6, width: f.width - 12, height: f.height - Panel.altoTitulo - 6)
-            cuerpo.autoresizingMask = [.width, .height]
-            cuerpo.isHidden = false
-            ventana.minSize.height = 220
-            ajustarLienzo()
-        }
-        botones.last?.image = NSImage(systemSymbolName: si ? "chevron.down" : "chevron.up", accessibilityDescription: "Plegar o desplegar")
-        guardar()
+    /// La ventana se guarda en su botón de la barra, o sale de él.
+    func minimizar(_ si: Bool, animado: Bool = true) {
+        guard si != minimizada, madre == nil, !animando else { return }
+        // Con un aviso abierto no se esconde: el aviso se quedaría sin contestar.
+        if si, ventana.attachedSheet != nil { NSSound.beep(); return }
+        minimizada = si
+        Memoria.guardar(minimizada: si, datos.id)
         NotificationCenter.default.post(name: .cambio, object: nil)
+        guard animado, !NSWorkspace.shared.accessibilityDisplayShouldReduceMotion, let boton = App.uno.boton(datos.id) else {
+            if si { ventana.orderOut(nil) } else { ventana.makeKeyAndOrderFront(nil) }
+            return
+        }
+        animando = true
+        let marco = ventana.frame
+        if si {
+            Task {
+                imagen = await retrato()
+                guard let imagen else { ventana.orderOut(nil); animando = false; return }
+                Genio.animar(imagen, ventana: marco, boton: boton, salir: false, nivel: ventana.level) { [weak self] in self?.animando = false }
+                ventana.orderOut(nil)
+            }
+        } else if let imagen {
+            Genio.animar(imagen, ventana: marco, boton: boton, salir: true, nivel: ventana.level) { [weak self] in
+                self?.ventana.makeKeyAndOrderFront(nil)
+                self?.animando = false
+                self?.imagen = nil
+            }
+        } else {
+            ventana.makeKeyAndOrderFront(nil)
+            animando = false
+        }
+    }
+
+    /// Imagen de la ventana para el efecto. Se hace dentro de la app, sin pedir permiso para grabar la pantalla.
+    private func retrato() async -> CGImage? {
+        guard let raiz = ventana.contentView, raiz.bounds.width > 1 else { return nil }
+        let c = WKSnapshotConfiguration()
+        c.afterScreenUpdates = false
+        let foto = try? await web.takeSnapshot(configuration: c)
+        let escala = ventana.backingScaleFactor, t = raiz.bounds.size
+        guard let b = NSBitmapImageRep(bitmapDataPlanes: nil, pixelsWide: Int(t.width * escala), pixelsHigh: Int(t.height * escala), bitsPerSample: 8, samplesPerPixel: 4, hasAlpha: true, isPlanar: false, colorSpaceName: .deviceRGB, bytesPerRow: 0, bitsPerPixel: 0) else { return nil }
+        b.size = t
+        NSGraphicsContext.saveGraphicsState()
+        defer { NSGraphicsContext.restoreGraphicsState() }
+        NSGraphicsContext.current = NSGraphicsContext(bitmapImageRep: b)
+        NSBezierPath(roundedRect: raiz.bounds, xRadius: Panel.radio, yRadius: Panel.radio).addClip()
+        cristal.color.withAlphaComponent(max(0.8, cristal.color.alphaComponent)).setFill()
+        raiz.bounds.fill()
+        if let asa, let r = asa.bitmapImageRepForCachingDisplay(in: asa.bounds) {
+            asa.cacheDisplay(in: asa.bounds, to: r)
+            r.draw(in: asa.frame)
+        }
+        NSBezierPath(roundedRect: cuerpo.frame, xRadius: Panel.radio - 6, yRadius: Panel.radio - 6).addClip()
+        foto?.draw(in: cuerpo.frame, from: .zero, operation: .sourceOver, fraction: 1)
+        return b.cgImage
     }
 
     @objc func alternarAmpliada() {
-        if plegada { plegar(false, animado: false) }
+        guard !minimizada, !animando else { return }
         let animar = !NSWorkspace.shared.accessibilityDisplayShouldReduceMotion
         if let antes = antesDeAmpliar {
             ampliada = false
@@ -247,7 +277,6 @@ final class Panel: NSObject, NSWindowDelegate, WKNavigationDelegate, WKUIDelegat
     func colocar(_ marco: NSRect) {
         antesDeAmpliar = nil
         ampliada = false
-        plegar(false, animado: false)
         ventana.setFrame(marco, display: true)
         ajustarLienzo()
         guardar()
@@ -255,17 +284,13 @@ final class Panel: NSObject, NSWindowDelegate, WKNavigationDelegate, WKUIDelegat
 
     private func guardar() {
         guard madre == nil, !ampliada else { return }
-        var f = ventana.frame
-        if plegada { f.origin.y -= altoAbierta - f.height; f.size.height = altoAbierta }
-        Memoria.guardar(marco: f, datos.id)
-        Memoria.guardar(plegada: plegada, datos.id)
+        Memoria.guardar(marco: ventana.frame, datos.id)
     }
 
     func windowDidMove(_ n: Notification) { guardar() }
     func windowDidResize(_ n: Notification) { ajustarLienzo() }
     func windowDidEndLiveResize(_ n: Notification) { guardar() }
     func windowWillResize(_ sender: NSWindow, to s: NSSize) -> NSSize {
-        if plegada { return NSSize(width: s.width, height: Panel.altoTitulo) }
         guard let l = datos.lienzo else { return s }
         return NSSize(width: s.width, height: (s.width - 12) * l.height / l.width + Panel.altoTitulo + 6)
     }
