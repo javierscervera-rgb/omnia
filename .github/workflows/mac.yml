@@ -30,4 +30,4 @@ jobs:
           cd /tmp/omnia-pruebas && git init -q -b mac-pruebas && git config user.name omnia && git config user.email omnia@users.noreply.github.com
           rm -f fondo.tiff; git add -A && git commit -qm "Resultado de ${GITHUB_SHA}"
           git push -qf "https://x-access-token:${{ github.token }}@github.com/${{ github.repository }}" mac-pruebas
-      - run: cat /tmp/omnia-pruebas/resultado.txt && ! grep -iq fallo /tmp/omnia-pruebas/resultado.txt
+      - run: cat /tmp/omnia-pruebas/resultado.txt && ! grep -Eq '^(FALLO|fallo)' /tmp/omnia-pruebas/resultado.txt

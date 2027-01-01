@@ -140,21 +140,31 @@ enum Caja {
         var flujo: [UInt8] = []
         var n: UInt64 = 0
         while flujo.count < cifrado.count + 32 {
-            flujo += nucleo(clave, Array(nonce[16..<24]) + (0..<8).map { UInt8(truncatingIfNeeded: n >> (8 * UInt64($0))) }, corto: false)
+            flujo += nucleo(clave, Array(nonce[16..<24]) + bytes(n, 8), corto: false)
             n += 1
         }
         let calculado = poly(cifrado, Array(flujo[0..<32]))
-        guard zip(sello, calculado).reduce(UInt8(0), { $0 | ($1.0 ^ $1.1) }) == 0 else { return nil }
+        var distinto: UInt8 = 0
+        for i in 0..<16 { distinto |= sello[i] ^ calculado[i] }
+        guard distinto == 0 else { return nil }
         return Data(cifrado.indices.map { cifrado[$0] ^ flujo[$0 + 32] })
+    }
+
+    private static func bytes(_ v: UInt64, _ n: Int) -> [UInt8] {
+        var r: [UInt8] = []
+        for i in 0..<n { r.append(UInt8(truncatingIfNeeded: v >> UInt64(8 * i))) }
+        return r
     }
 
     /// Salsa20, y HSalsa20 si es corto.
     private static func nucleo(_ k: [UInt8], _ n: [UInt8], corto: Bool) -> [UInt8] {
         func palabras(_ b: [UInt8]) -> [UInt32] {
-            stride(from: 0, to: b.count, by: 4).map { UInt32(b[$0]) | UInt32(b[$0 + 1]) << 8 | UInt32(b[$0 + 2]) << 16 | UInt32(b[$0 + 3]) << 24 }
+            var p = [UInt32](repeating: 0, count: b.count / 4)
+            for (i, v) in b.enumerated() { p[i / 4] |= UInt32(v) << UInt32(8 * (i % 4)) }
+            return p
         }
         let s = palabras(Array("expand 32-byte k".utf8)), c = palabras(k), m = palabras(n)
-        let inicio: [UInt32] = [s[0]] + c[0..<4] + [s[1]] + m + [s[2]] + c[4..<8] + [s[3]]
+        let inicio: [UInt32] = [s[0], c[0], c[1], c[2], c[3], s[1], m[0], m[1], m[2], m[3], s[2], c[4], c[5], c[6], c[7], s[3]]
         var x = inicio
         func gira(_ v: UInt32, _ r: UInt32) -> UInt32 { v << r | v >> (32 - r) }
         let cuartos = [(0, 4, 8, 12), (5, 9, 13, 1), (10, 14, 2, 6), (15, 3, 7, 11), (0, 1, 2, 3), (5, 6, 7, 4), (10, 11, 8, 9), (15, 12, 13, 14)]
@@ -166,8 +176,8 @@ enum Caja {
                 x[a] ^= gira(x[d] &+ x[c], 18)
             }
         }
-        let r = corto ? [0, 5, 10, 15, 6, 7, 8, 9].map { x[$0] } : (0..<16).map { x[$0] &+ inicio[$0] }
-        return r.flatMap { v in (0..<4).map { UInt8(truncatingIfNeeded: v >> (8 * UInt32($0))) } }
+        let r: [UInt32] = corto ? [x[0], x[5], x[10], x[15], x[6], x[7], x[8], x[9]] : zip(x, inicio).map { $0 &+ $1 }
+        return r.flatMap { bytes(UInt64($0), 4) }
     }
 
     /// Poly1305, al estilo de TweetNaCl.
@@ -176,17 +186,23 @@ enum Caja {
             var u: UInt32 = 0
             for j in 0..<17 { u += h[j] + c[j]; h[j] = u & 255; u >>= 8 }
         }
-        var r = k[0..<16].map { UInt32($0) } + [0]
+        var r: [UInt32] = k[0..<16].map { UInt32($0) }
+        r.append(0)
         for i in [3, 7, 11, 15] { r[i] &= 15 }
         for i in [4, 8, 12] { r[i] &= 252 }
         var h = [UInt32](repeating: 0, count: 17)
         var i = 0
         while i < m.count {
-            let t = m[i..<min(i + 16, m.count)].map { UInt32($0) }
-            suma(&h, t + [1] + [UInt32](repeating: 0, count: 16 - t.count))
+            var t: [UInt32] = m[i..<min(i + 16, m.count)].map { UInt32($0) }
+            t.append(1)
+            while t.count < 17 { t.append(0) }
+            suma(&h, t)
             i += 16
             var x = [UInt32](repeating: 0, count: 17)
-            for a in 0..<17 { for b in 0..<17 { x[a] += h[b] * (b <= a ? r[a - b] : 320 * r[a + 17 - b]) } }
+            for a in 0..<17 { for b in 0..<17 {
+                let f: UInt32 = b <= a ? r[a - b] : 320 * r[a + 17 - b]
+                x[a] += h[b] * f
+            } }
             h = x
             var u: UInt32 = 0
             for j in 0..<16 { u += h[j]; h[j] = u & 255; u >>= 8 }
@@ -196,10 +212,14 @@ enum Caja {
             h[16] += u
         }
         let g = h
-        suma(&h, [5] + [UInt32](repeating: 0, count: 15) + [252])
+        var menosP = [UInt32](repeating: 0, count: 17)
+        menosP[0] = 5; menosP[16] = 252
+        suma(&h, menosP)
         let s: UInt32 = h[16] >> 7 == 0 ? 0 : .max
         for j in 0..<17 { h[j] ^= s & (g[j] ^ h[j]) }
-        suma(&h, k[16..<32].map { UInt32($0) } + [0])
+        var fin: [UInt32] = k[16..<32].map { UInt32($0) }
+        fin.append(0)
+        suma(&h, fin)
         return h[0..<16].map { UInt8(truncatingIfNeeded: $0) }
     }
 }
