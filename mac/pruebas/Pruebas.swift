@@ -58,6 +58,16 @@ enum Pruebas {
                 let r = await js(id, "return document.adoptedStyleSheets.length + '|' + document.documentElement.dataset.vidrio + '|' + getComputedStyle(document.body).backgroundColor + '|' + document.body.innerText.length")
                 apunta("cristal en \(id)", "\(r ?? "")".hasPrefix("1|oscuro|rgba(0, 0, 0, 0)"), r ?? "nada")
             }
+            // Una cámara a toda la ventana, y vuelta con Reducir y con Esc
+            let toda = """
+              const c = document.querySelectorAll('#lista-camaras .vista')[1], b = c.querySelector('.ampliar');
+              const llena = () => { const r = c.getBoundingClientRect(), i = c.querySelector('.imagen').getBoundingClientRect(); return r.top === 0 && r.left === 0 && r.width === innerWidth && r.height === innerHeight && i.height === innerHeight; };
+            """
+            let ca = await js("camaras", toda + "b.click(); await new Promise(r => setTimeout(r, 300)); return llena() + '|' + b.textContent")
+            apunta("cámara a toda la ventana", "\(ca ?? "")" == "true|Reducir", ca ?? "nada")
+            await foto("16-camara")
+            let cb = await js("camaras", toda + "b.click(); const x = llena(); b.click(); const y = llena(); dispatchEvent(new KeyboardEvent('keydown', { key: 'Escape' })); return x + '|' + y + '|' + llena() + '|' + b.textContent")
+            apunta("la cámara vuelve a su tamaño", "\(cb ?? "")" == "false|true|false|Ampliar", cb ?? "nada")
             // Efecto Aladino, despacio para la foto
             apunta("la barra tiene los seis botones", Ventana.todas.allSatisfy { App.uno.boton($0.id) != nil })
             let sitio = panel("misas").ventana.frame

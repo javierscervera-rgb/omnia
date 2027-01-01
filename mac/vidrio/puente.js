@@ -37,6 +37,40 @@
     });
   }
 
+  /* ---------- Cámaras: una sola, a toda la ventana ---------- */
+  document.addEventListener('DOMContentLoaded', () => {
+    const lista = document.getElementById('lista-camaras');
+    if (!lista) return;
+    const ampliar = (caja, si) => {
+      for (const c of lista.children) {
+        const esta = si && c === caja, b = c.querySelector('.ampliar');
+        c.classList.toggle('entera', esta);
+        if (!b) continue;
+        b.textContent = esta ? 'Reducir' : 'Ampliar';
+        b.setAttribute('aria-label', `${b.textContent} ${c.querySelector('h3').textContent}`);
+      }
+      raiz.classList.toggle('una-camara', si);
+      if (!si && caja.querySelector('.ampliar') === document.activeElement) caja.scrollIntoView({ block: 'nearest' });
+    };
+    const poner = () => {
+      for (const c of lista.children) {
+        if (c.querySelector('.ampliar')) continue;
+        const b = document.createElement('button');
+        b.type = 'button'; b.className = 'ampliar'; b.title = 'También con doble clic en la imagen. Esc para volver';
+        b.onclick = () => ampliar(c, !c.classList.contains('entera'));
+        c.querySelector('.botones').append(b);
+        c.addEventListener('dblclick', (e) => { if (e.target.tagName === 'VIDEO') { e.preventDefault(); b.click(); } });
+        ampliar(c, false);
+      }
+    };
+    poner();
+    new MutationObserver(poner).observe(lista, { childList: true });
+    addEventListener('keydown', (e) => {
+      const c = lista.querySelector('.entera');
+      if (c && e.key === 'Escape') { e.preventDefault(); ampliar(c, false); c.querySelector('.ampliar').focus(); }
+    });
+  });
+
   /* ---------- Imprimir ---------- */
   window.print = () => { dispatchEvent(new Event('beforeprint')); avisar({ tipo: 'imprimir', titulo: document.title }); };
   const pdfs = new Map();
