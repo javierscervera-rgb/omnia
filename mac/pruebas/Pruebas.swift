@@ -27,10 +27,29 @@ enum Pruebas {
         let p = Process(); p.executableURL = URL(fileURLWithPath: "/usr/sbin/screencapture"); p.arguments = ["-x", "\(dir)/\(n).png"]
         try? p.run(); p.waitUntilExit()
     }
+    /// Un fondo de escritorio con colores, para ver la transparencia.
+    static func fondo() {
+        let i = NSImage(size: NSSize(width: 1024, height: 768), flipped: false) { r in
+            NSGradient(colors: [.systemOrange, .systemPink, .systemIndigo, .systemTeal])!.draw(in: r, angle: 70); return true
+        }
+        let u = URL(fileURLWithPath: dir + "/fondo.tiff")
+        try? i.tiffRepresentation?.write(to: u)
+        for s in NSScreen.screens { try? NSWorkspace.shared.setDesktopImageURL(u, for: s) }
+    }
     static func empezar() {
         for p in App.uno.paneles { p.oyente = { t, d in vistos[t] = d } }
         Task {
-            await espera(12)
+            fondo()
+            await espera(10)
+            for _ in 0..<20 { if "\(await js("promultis", "return document.body.innerText.length") ?? 0)" != "0" { break }; panel("promultis").inicio(); await espera(2) }
+            // La contraseña se pone una vez y entran las dos ventanas de Omnia
+            apunta("Omnia pide la contraseña", panel("misas").faltaClave && panel("camaras").faltaClave)
+            await foto("0-clave")
+            _ = await js("misas", "document.querySelector('#clave').value = 'inventada'; document.querySelector('form').submit()")
+            await espera(6)
+            let m = await js("misas", "return location.pathname + '|' + !!document.querySelector('#app:not([hidden])')")
+            let k = await js("camaras", "return document.querySelectorAll('#lista-camaras .vista').length")
+            apunta("entran las dos ventanas", "\(m ?? "")" == "/misas/|true" && "\(k ?? "")" == "3", "\(m ?? "") \(k ?? "")")
             await foto("1-templo")
             for id in ["misas", "certificados", "promultis"] {
                 let r = await js(id, "return document.adoptedStyleSheets.length + '|' + document.documentElement.dataset.vidrio + '|' + getComputedStyle(document.body).backgroundColor + '|' + document.body.innerText.length")
@@ -78,6 +97,12 @@ enum Pruebas {
             await espera(1)
             if let s = panel("certificados").ventana.attachedSheet { panel("certificados").ventana.endSheet(s, returnCode: .cancel) }
 
+            // Reconexión automática: va a Google y vuelve sin salir de la ventana
+            _ = await js("certificados", "localStorage.setItem('certificados.g.conectado', 'true'); sessionStorage.removeItem('certificados.g.intentado'); setTimeout(() => location.reload(), 50)")
+            await espera(6)
+            let rg = await js("certificados", "return sessionStorage.getItem('certificados.g.intentado') + '|' + location.hash + '|' + !!document.querySelector('#selFirma')")
+            apunta("reconexión con Google", "\(rg ?? "")" == "1||true", rg ?? "nada")
+
             // Aviso de confirmar de Promultis
             let t = Task { await js("promultis", "return confirm('¿Borrar esta ficha?')") }
             await espera(1.5)
@@ -105,6 +130,9 @@ enum Pruebas {
             panel("certificados").alternarAmpliada()
             await foto("8-ampliada")
             panel("certificados").alternarAmpliada()
+            App.uno.estado.transparencia = 1
+            await foto("10-transparente")
+            App.uno.estado.transparencia = 0.55
             Memoria.aspecto = "dia"; NSApp.appearance = NSAppearance(named: .aqua)
             await foto("9-dia")
             apunta("FIN", true)

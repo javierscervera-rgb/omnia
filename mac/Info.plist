@@ -15,5 +15,6 @@
 <key>LSApplicationCategoryType</key><string>public.app-category.productivity</string>
 <key>NSHighResolutionCapable</key><true/>
 <key>NSDownloadsFolderUsageDescription</key><string>Para guardar en Descargas los PDF y los listados que pidas.</string>
+<key>NSLocalNetworkUsageDescription</key><string>Para encontrar la impresora de la parroquia.</string>
 <key>ClienteGoogle</key><string></string>
 </dict></plist>
