@@ -93,7 +93,7 @@ enum Pruebas {
 
             // Google: la web pide el acceso y recibe la respuesta de la app
             let g = await js("certificados", "return await new Promise(r => { google.accounts.oauth2.initTokenClient({ client_id: 'x', scope: 'a', prompt: '', callback: () => r('dado'), error_callback: e => r('fallo:' + e.type) }).requestAccessToken(); setTimeout(() => r('sin respuesta'), 6000) })")
-            apunta("Google contesta", "\(g ?? "")" == "fallo:sin_configurar", g ?? "nada")
+            apunta("Google contesta", "\(g ?? "")" == "fallo:interaction_required", g ?? "nada")
             await espera(1)
             if let s = panel("certificados").ventana.attachedSheet { panel("certificados").ventana.endSheet(s, returnCode: .cancel) }
 

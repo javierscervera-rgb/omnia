@@ -22,6 +22,7 @@ jobs:
           OMNIA_DIR=/tmp/omnia-pruebas mac/salida/OMNIA.app/Contents/MacOS/OMNIA > /tmp/omnia-pruebas/app.txt 2>&1 & P=$!
           for i in $(seq 90); do kill -0 $P 2>/dev/null || break; sleep 2; done
           kill $P 2>/dev/null || true
+          echo >> /tmp/omnia-pruebas/resultado.txt; bash mac/pruebas/google.sh >> /tmp/omnia-pruebas/resultado.txt
           # y que también compile sin las pruebas
           mac/construir.sh >> /tmp/omnia-pruebas/compilar.txt 2>&1 || echo "FALLO compilar sin pruebas" >> /tmp/omnia-pruebas/resultado.txt
       - name: Guardar el resultado
