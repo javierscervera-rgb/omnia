@@ -105,11 +105,11 @@ enum Pruebas {
 
             // La entrada de Promultis se queda en su ventana; lo demás sale al navegador
             let p = panel("promultis"), c0 = panel("certificados")
-            let dentro = ["https://ejemplo.cloudflareaccess.com/cdn-cgi/access/login", "https://dash.cloudflare.com/oauth2/auth"]
-            let fuera = ["https://wa.me/34600000000", "https://dash.cloudflare.com.ejemplo.org/", "https://ejemplocloudflareaccess.com/", "http://dash.cloudflare.com/"]
+            let dentro = ["https://ejemplo.cloudflareaccess.com/cdn-cgi/access/login", "https://dash.cloudflare.com/oauth2/auth", "https://oidc.iam.cfapi.net/api/v1/sso/init", "https://github.com/login/oauth/authorize", "https://appleid.apple.com/auth/authorize"]
+            let fuera = ["https://wa.me/34600000000", "https://dash.cloudflare.com.ejemplo.org/", "https://ejemplocloudflareaccess.com/", "http://dash.cloudflare.com/", "https://github.com.ejemplo.org/"]
             apunta("entrada de Promultis dentro de la app", dentro.allSatisfy { p.propia(URL(string: $0)!) && !c0.propia(URL(string: $0)!) } && fuera.allSatisfy { !p.propia(URL(string: $0)!) })
-            let ajenas = ["https://accounts.google.com/o/oauth2/v2/auth", "https://github.com/login/oauth/authorize", "https://appleid.apple.com/auth/authorize"]
-            apunta("Google, GitHub y Apple avisan en Promultis", ajenas.allSatisfy { p.entradaAjena(URL(string: $0)!) && !c0.entradaAjena(URL(string: $0)!) } && !p.entradaAjena(URL(string: fuera[0])!))
+            let ajenas = ["https://accounts.google.com/o/oauth2/v2/auth"]
+            apunta("Google avisa en Promultis", ajenas.allSatisfy { p.entradaAjena(URL(string: $0)!) && !c0.entradaAjena(URL(string: $0)!) } && !p.entradaAjena(URL(string: fuera[0])!))
 
             // Aviso de confirmar de Promultis
             let t = Task { await js("promultis", "return confirm('¿Borrar esta ficha?')") }

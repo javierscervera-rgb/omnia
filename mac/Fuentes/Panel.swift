@@ -350,18 +350,18 @@ final class Panel: NSObject, NSWindowDelegate, WKNavigationDelegate, WKUIDelegat
     // MARK: Navegación
 
     /// Direcciones que se abren dentro de la ventana: la propia web y, en Promultis, las páginas de Cloudflare
-    /// con las que se entra (el código del correo y el botón «Cloudflare»).
+    /// con las que se entra (el código del correo y el botón «Cloudflare», también con GitHub o Apple, que pasa por cfapi.net).
     func propia(_ u: URL) -> Bool {
         if u.origen == datos.url.origen { return true }
         guard datos.id == "promultis", u.scheme == "https", let h = u.host else { return false }
-        return h.hasSuffix(".cloudflareaccess.com") || h == "dash.cloudflare.com"
+        return h.hasSuffix(".cloudflareaccess.com") || ["dash.cloudflare.com", "oidc.iam.cfapi.net", "github.com", "appleid.apple.com"].contains(h)
     }
     /// Si se entra en el navegador, la sesión se queda allí y la app no la ve: mejor avisar que salir.
     func entradaAjena(_ u: URL) -> Bool {
-        datos.id == "promultis" && ["accounts.google.com", "github.com", "appleid.apple.com"].contains(u.host ?? "")
+        datos.id == "promultis" && u.host == "accounts.google.com"
     }
     private func avisoEntrada() {
-        aviso("Dentro de la app no se puede entrar con Google, GitHub ni Apple. Pulsa la flecha de recargar, escribe tu correo en la primera pantalla, pide el código y cópialo aquí. El enlace del correo no sirve: se abre en el navegador.")
+        aviso("Google no permite entrar con su botón desde dentro de una app. Pulsa la flecha de recargar, escribe tu correo en la primera pantalla, pide el código y cópialo aquí. El enlace del correo no sirve: se abre en el navegador.")
     }
     private static func fuera(_ u: URL) {
         if ["http", "https", "mailto", "tel", "facetime"].contains(u.scheme ?? "") { NSWorkspace.shared.open(u) }
