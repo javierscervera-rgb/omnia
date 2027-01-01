@@ -6,7 +6,13 @@
   if (window.top !== window) return;
   const avisar = (m) => window.webkit.messageHandlers.omnia.postMessage(m);
   const sitio = A.sitios.find((s) => location.origin === s.origen && location.pathname.startsWith(s.ruta));
-  if (!sitio) return;
+  if (!sitio) {
+    // Páginas de entrada ajenas: sin cristal y con su fondo claro, para que se lean.
+    const hoja = new CSSStyleSheet();
+    hoja.replaceSync(':root { background: #fff; color-scheme: light; }');
+    document.adoptedStyleSheets = [...document.adoptedStyleSheets, hoja];
+    return;
+  }
   const raiz = document.documentElement;
 
   /* ---------- Cristal ---------- */

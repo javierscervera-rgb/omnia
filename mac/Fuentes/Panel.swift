@@ -349,7 +349,13 @@ final class Panel: NSObject, NSWindowDelegate, WKNavigationDelegate, WKUIDelegat
 
     // MARK: Navegación
 
-    private func propia(_ u: URL) -> Bool { u.origen == datos.url.origen || (datos.id == "promultis" && (u.host ?? "").hasSuffix(".cloudflareaccess.com")) }
+    /// Direcciones que se abren dentro de la ventana: la propia web y, en Promultis, las páginas de Cloudflare
+    /// con las que se entra (el código del correo y el botón «Cloudflare»).
+    func propia(_ u: URL) -> Bool {
+        if u.origen == datos.url.origen { return true }
+        guard datos.id == "promultis", u.scheme == "https", let h = u.host else { return false }
+        return h.hasSuffix(".cloudflareaccess.com") || h == "dash.cloudflare.com"
+    }
     private static func fuera(_ u: URL) {
         if ["http", "https", "mailto", "tel", "facetime"].contains(u.scheme ?? "") { NSWorkspace.shared.open(u) }
     }
@@ -363,7 +369,7 @@ final class Panel: NSObject, NSWindowDelegate, WKNavigationDelegate, WKUIDelegat
         if datos.id == "certificados", u.host == "accounts.google.com", u.path.hasPrefix("/o/oauth2") {
             Task { await reconectarGoogle(u) }
         } else if datos.id == "promultis", u.host == "accounts.google.com" {
-            aviso("En la app, entra en Promultis con el código que llega a tu correo: Google no permite entrar con su botón desde dentro de una app.")
+            aviso("Google no permite entrar con su botón desde dentro de una app. Vuelve con la flecha de recargar, escribe tu correo, pide el código y cópialo aquí. El enlace del correo no sirve: se abre en el navegador.")
         } else { Panel.fuera(u) }
     }
 

@@ -103,6 +103,12 @@ enum Pruebas {
             let rg = await js("certificados", "return sessionStorage.getItem('certificados.g.intentado') + '|' + location.hash + '|' + !!document.querySelector('#selFirma')")
             apunta("reconexión con Google", "\(rg ?? "")" == "1||true", rg ?? "nada")
 
+            // La entrada de Promultis se queda en su ventana; lo demás sale al navegador
+            let p = panel("promultis"), c0 = panel("certificados")
+            let dentro = ["https://ejemplo.cloudflareaccess.com/cdn-cgi/access/login", "https://dash.cloudflare.com/oauth2/auth"]
+            let fuera = ["https://wa.me/34600000000", "https://dash.cloudflare.com.ejemplo.org/", "https://ejemplocloudflareaccess.com/", "http://dash.cloudflare.com/"]
+            apunta("entrada de Promultis dentro de la app", dentro.allSatisfy { p.propia(URL(string: $0)!) && !c0.propia(URL(string: $0)!) } && fuera.allSatisfy { !p.propia(URL(string: $0)!) })
+
             // Aviso de confirmar de Promultis
             let t = Task { await js("promultis", "return confirm('¿Borrar esta ficha?')") }
             await espera(1.5)
