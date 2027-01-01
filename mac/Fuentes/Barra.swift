@@ -53,6 +53,8 @@ struct Barra: View {
                 Spacer(minLength: 0)
             }
             Iconos(e: e, hueco: a == .entera || a == .sinRotulo ? 82 : (a == .minima ? 48 : 52), nombres: a == .entera || a == .sinRotulo)
+                // Con los iconos juntos hace falta sitio a los lados para que crezcan sin salirse.
+                .padding(.horizontal, a == .entera || a == .sinRotulo ? 0 : 20)
                 .zIndex(1)
             if a != .justa && a != .minima { Spacer(minLength: 0) }
             if a == .entera { Text("Transparencia").font(.system(size: 13)).fixedSize() }

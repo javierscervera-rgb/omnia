@@ -21,7 +21,7 @@ final class App: NSObject, NSApplicationDelegate, NSMenuItemValidation, NSWindow
     private var observador: NSKeyValueObservation?
     static let altoBarra: CGFloat = 78
     /// Lo justo para los seis iconos.
-    static let anchoMinimo: CGFloat = 336
+    static let anchoMinimo: CGFloat = 372
     /// Aire transparente encima y debajo de la barra, para que los iconos puedan crecer fuera de ella.
     static let aire: CGFloat = 56
     static let hueco: CGFloat = 14
