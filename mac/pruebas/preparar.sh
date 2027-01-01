@@ -13,4 +13,4 @@ cp src/entrada.js "$T/entrada.mjs"
 node -e "import('$T/entrada.mjs').then(m => process.stdout.write(m.paginaEntrada()))" > "$T/entrada.html"
 (python3 mac/pruebas/omnia.py "$T/omnia" "$T/entrada.html" >/dev/null 2>&1 &)
 (cd "$T/promultis" && python3 -m http.server --bind 127.0.0.1 8803 >/dev/null 2>&1 &)
-for p in 8801 8802/logo.png 8803; do curl -s --retry 60 --retry-delay 1 --retry-all-errors -o /dev/null "http://localhost:$p"; done
+for p in 8801 8802/logo.png 8803; do curl -s --max-time 5 --retry 30 --retry-delay 1 --retry-all-errors -o /dev/null "http://localhost:$p"; done
