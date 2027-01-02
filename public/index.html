@@ -157,12 +157,15 @@
 
   // Vistas en directo de webs publicadas. "ancho" y "alto" son el tamaño al que se dibuja
   // la web antes de reducirla. Si "pulsable" es false, al tocar la vista se amplía.
+  // "editar" es el enlace de Claude desde el que se cambia esa web, o el nombre de un enlace
+  // de /api/enlaces si no debe estar en este repositorio, que es público.
   const VISTAS = [
     { nombre: "Pantalla de la entrada", url: "https://www.sansebastianmartir.es/pantalla/",
-      ancho: 1080, alto: 1920, pulsable: false,
+      ancho: 1080, alto: 1920, pulsable: false, editar: "pantalla",
       texto: "Lo que está publicado ahora en la tele. Puede ir por otra lámina." },
     { nombre: "Kiosco", url: "https://www.sansebastianmartir.es/kiosk/",
       ancho: 1280, alto: 720, pulsable: true,
+      editar: "https://claude.ai/cowork/project/01a23592-21e9-77fa-a15f-9136657f074d",
       texto: "Púlsalo como en el templo: el primer toque muestra los botones. Es la versión real, así que los formularios y donativos se envían de verdad." },
   ];
 
@@ -190,18 +193,24 @@
   }
 
   const vistas = document.getElementById("vistas");
+  const enlaces = fetch("/api/enlaces").then((r) => r.ok ? r.json() : {}).catch(() => ({}));
   let cerrar = null;
   for (const v of VISTAS) {
     const caja = document.createElement("article");
     caja.className = "vista";
     caja.style.flex = `${v.ancho / v.alto} 1 0`;
-    caja.innerHTML = `<div class="barra"><h3></h3><div class="botones">${v.pulsable ? '<button type="button" class="inicio">Volver al inicio</button>' : ""}<a target="_blank" rel="noopener">Abrir</a><button type="button" class="ampliar">Ampliar</button></div></div><div class="hueco"><div class="marco"><iframe loading="lazy"></iframe>${v.pulsable ? "" : '<button type="button" class="tapa"></button>'}</div></div><p></p>`;
+    caja.innerHTML = `<div class="barra"><h3></h3><div class="botones">${v.pulsable ? '<button type="button" class="inicio">Volver al inicio</button>' : ""}<a class="editar" target="_blank" rel="noopener" hidden>Editar en Claude</a><a class="abrir" target="_blank" rel="noopener">Abrir</a><button type="button" class="ampliar">Ampliar</button></div></div><div class="hueco"><div class="marco"><iframe loading="lazy"></iframe>${v.pulsable ? "" : '<button type="button" class="tapa"></button>'}</div></div><p></p>`;
     const $ = (s) => caja.querySelector(s);
     const marco = $(".marco"), hueco = $(".hueco"), web = $("iframe"), boton = $(".ampliar"), tapa = $(".tapa");
     $("h3").textContent = web.title = v.nombre;
     $("p").textContent = v.texto;
-    $("a").href = web.src = v.url;
-    $("a").setAttribute("aria-label", `Abrir ${v.nombre} en otra pestaña`);
+    $(".abrir").href = web.src = v.url;
+    const editar = $(".editar");
+    editar.setAttribute("aria-label", `Editar en Claude: ${v.nombre}`);
+    const ponerEditar = (url) => { if (url) { editar.href = url; editar.hidden = false; } };
+    if (/^https:/.test(v.editar)) ponerEditar(v.editar);
+    else if (v.editar) enlaces.then((e) => ponerEditar(e[v.editar]));
+    $(".abrir").setAttribute("aria-label", `Abrir ${v.nombre} en otra pestaña`);
     boton.setAttribute("aria-label", `Ampliar ${v.nombre}`);
     if (v.alto > v.ancho) marco.classList.add("vertical");
     web.style.width = v.ancho + "px";

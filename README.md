@@ -16,6 +16,7 @@ Se guardan en Cloudflare (Workers → omnia → Settings → Variables and Secre
 | `SECRETO_SESION` | Texto aleatorio largo (`openssl rand -hex 32`). |
 | `TURN_KEY_ID`, `TURN_KEY_API_TOKEN` | Opcional. Claves de Cloudflare Realtime TURN, para redes móviles que no permiten conexión directa. |
 | `MISAS_URL`, `MISAS_CLAVE` | Dirección (`/exec`) y clave del script de Google de Misas. |
+| `ENLACE_PANTALLA` | Enlace de Claude del botón «Editar en Claude» de la pantalla de la entrada. Sin él, el botón no sale. |
 
 Sin `CLAVE_OMNIA` o `SECRETO_SESION`, la web queda cerrada.
 
