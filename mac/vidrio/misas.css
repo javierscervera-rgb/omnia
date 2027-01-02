@@ -24,6 +24,7 @@
   .cs .cel.sel, .cm .nd[aria-pressed=true] { background: var(--v-placa-2); }
   .cs .cel.sel { border-radius: 0; }
   .blo { border-radius: 9px; }
+  @media (max-width: 699px) { .blo { font-size: .74rem; } .blo b { font-size: .86rem; } }
   .nd[aria-pressed=true] b { box-shadow: 0 0 0 2px var(--granate); }
   @media (min-width: 900px) {
     #cua:not([hidden]), .sem:has(~ #cua:not([hidden])) .ancho { max-width: 1180px; }

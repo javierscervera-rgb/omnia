@@ -154,7 +154,11 @@ final class Panel: NSObject, NSWindowDelegate, WKNavigationDelegate, WKUIDelegat
         titulo.stringValue = datos.titulo
         titulo.font = .systemFont(ofSize: 15, weight: .semibold)
         titulo.lineBreakMode = .byTruncatingTail
-        var acciones: [(String, String, Selector)] = [
+        var acciones: [(String, String, Selector)] = datos.id != "misas" ? [] : [
+            ("textformat.size.smaller", "Letra más pequeña", #selector(reducirLetra)),
+            ("textformat.size.larger", "Letra más grande", #selector(aumentarLetra)),
+        ]
+        acciones += [
             ("arrow.clockwise", "Volver al inicio y recargar", #selector(recargar)),
             ("arrow.up.left.and.arrow.down.right", "Ampliar o reducir", #selector(alternarAmpliada)),
         ]
@@ -168,6 +172,7 @@ final class Panel: NSObject, NSWindowDelegate, WKNavigationDelegate, WKUIDelegat
             b.heightAnchor.constraint(equalToConstant: 30).isActive = true
             return b
         }
+        if datos.id == "misas" { ponerLetra(Memoria.letra) }
         let fila = NSStackView(views: [titulo] + botones)
         fila.orientation = .horizontal
         fila.spacing = 4
@@ -198,6 +203,19 @@ final class Panel: NSObject, NSWindowDelegate, WKNavigationDelegate, WKUIDelegat
     private func ajustarLienzo() {
         guard let l = datos.lienzo, cuerpo.bounds.width > 20 else { return }
         web.pageZoom = cuerpo.bounds.width / l.width
+    }
+
+    // MARK: Tamaño de la letra (Misas)
+
+    static let letras = 0.7...1.4
+    @objc func reducirLetra() { ponerLetra(Memoria.letra - 0.05) }
+    @objc func aumentarLetra() { ponerLetra(Memoria.letra + 0.05) }
+    private func ponerLetra(_ v: Double) {
+        let n = min(Panel.letras.upperBound, max(Panel.letras.lowerBound, (v * 20).rounded() / 20))
+        Memoria.letra = n
+        web.pageZoom = n
+        botones[0].isEnabled = n > Panel.letras.lowerBound
+        botones[1].isEnabled = n < Panel.letras.upperBound
     }
 
     // MARK: Minimizar, ampliar y colocar

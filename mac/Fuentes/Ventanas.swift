@@ -61,5 +61,10 @@ enum Memoria {
         d.set(2, forKey: "reparto")
     }
     static func guardar(minimizada: Bool, _ id: String) { d.set(minimizada, forKey: "minimizada." + id) }
+    /// Tamaño de la letra de Misas, sobre el de la web.
+    static var letra: Double {
+        get { d.object(forKey: "letra.misas") as? Double ?? 0.85 }
+        set { d.set(newValue, forKey: "letra.misas") }
+    }
     static func olvidarSitios() { for id in Ventana.todas.map(\.id) + ["barra"] { d.removeObject(forKey: "marco." + id) } }
 }

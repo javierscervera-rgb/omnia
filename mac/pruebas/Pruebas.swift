@@ -67,6 +67,19 @@ enum Pruebas {
                 if m != "lista" { panel("misas").alternarAmpliada(); await foto("18-misas-\(m)"); panel("misas").alternarAmpliada() }
             }
             apunta("vistas de Misas", vistas[0] == "true,true,false,none" && vistas[1] == "true,false,true,none" && vistas[2].hasPrefix("false") && vistas[2].hasSuffix("none"), vistas.joined(separator: "|"))
+            // Letra de Misas: empieza reducida, los iconos la cambian y se recuerda
+            let pm = panel("misas"), l0 = pm.web.pageZoom
+            pm.aumentarLetra(); let l1 = pm.web.pageZoom
+            pm.reducirLetra(); pm.reducirLetra(); let l2 = pm.web.pageZoom
+            for _ in 0..<20 { pm.reducirLetra() }; let l3 = pm.web.pageZoom
+            for _ in 0..<20 { pm.aumentarLetra() }; let l4 = pm.web.pageZoom
+            await foto("19-letra-grande")
+            Memoria.letra = 0.9; pm.reducirLetra()
+            await espera(1)
+            let sobra = await js("misas", "return document.documentElement.scrollWidth - innerWidth")
+            apunta("letra de Misas", [l0, l1, l2, l3, l4, pm.web.pageZoom].map { Int(($0 * 100).rounded()) } == [85, 90, 80, 70, 140, 85] && Memoria.letra == 0.85, "\([l0, l1, l2, l3, l4])")
+            apunta("Misas cabe a lo ancho", (sobra as? Int ?? 99) <= 0, sobra ?? "nada")
+
             // Una cámara a toda la ventana, y vuelta con Reducir y con Esc
             let toda = """
               const c = document.querySelectorAll('#lista-camaras .vista')[1], b = c.querySelector('.ampliar');
