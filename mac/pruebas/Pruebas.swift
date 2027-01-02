@@ -67,6 +67,10 @@ enum Pruebas {
                 if m != "lista" { panel("misas").alternarAmpliada(); await foto("18-misas-\(m)"); panel("misas").alternarAmpliada() }
             }
             apunta("vistas de Misas", vistas[0] == "true,true,false,none" && vistas[1] == "true,false,true,none" && vistas[2].hasPrefix("false") && vistas[2].hasSuffix("none"), vistas.joined(separator: "|"))
+            // Los botones de Claude toman su enlace de la portada de Omnia
+            let ek = await panel("kiosco").enlaceClaude(), ep = await panel("pantalla").enlaceClaude()
+            apunta("enlaces de Claude", ek?.path.hasPrefix("/cowork/project/") == true && ep?.absoluteString == "https://claude.ai/share/inventado", "\(ek?.absoluteString ?? "nada")")
+
             // Letra de Misas: empieza reducida, los iconos la cambian y se recuerda
             let pm = panel("misas"), l0 = pm.web.pageZoom
             pm.aumentarLetra(); let l1 = pm.web.pageZoom

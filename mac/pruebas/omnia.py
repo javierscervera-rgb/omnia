@@ -9,6 +9,7 @@ class H(http.server.SimpleHTTPRequestHandler):
         if self.path in ('/logo.png', '/favicon.png'): return super().do_GET()
         if 'sesion=1' not in (self.headers.get('Cookie') or ''): return self.manda(401, 'text/html; charset=utf-8', entrada)
         if self.path == '/api/camaras': return self.manda(200, 'application/json', json.dumps({'camaras': ['Presbiterio', 'Coro', 'Capilla del Santísimo']}).encode())
+        if self.path == '/api/enlaces': return self.manda(200, 'application/json', json.dumps({'pantalla': 'https://claude.ai/share/inventado'}).encode())
         return super().do_GET()
     def do_POST(self):
         self.rfile.read(int(self.headers.get('Content-Length') or 0))

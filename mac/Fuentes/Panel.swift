@@ -158,6 +158,7 @@ final class Panel: NSObject, NSWindowDelegate, WKNavigationDelegate, WKUIDelegat
             ("textformat.size.smaller", "Letra más pequeña", #selector(reducirLetra)),
             ("textformat.size.larger", "Letra más grande", #selector(aumentarLetra)),
         ]
+        if datos.id == "kiosco" || datos.id == "pantalla" { acciones.append(("square.and.pencil", "Editar en Claude", #selector(editarEnClaude))) }
         acciones += [
             ("arrow.clockwise", "Volver al inicio y recargar", #selector(recargar)),
             ("arrow.up.left.and.arrow.down.right", "Ampliar o reducir", #selector(alternarAmpliada)),
@@ -216,6 +217,31 @@ final class Panel: NSObject, NSWindowDelegate, WKNavigationDelegate, WKUIDelegat
         web.pageZoom = n
         botones[0].isEnabled = n > Panel.letras.lowerBound
         botones[1].isEnabled = n < Panel.letras.upperBound
+    }
+
+    // MARK: Editar en Claude (Kiosco y Pantalla)
+
+    /// Los enlaces están en la portada de Omnia: si cambian allí, cambian aquí. No se escriben en este código, que es público.
+    @objc func editarEnClaude() {
+        Task {
+            if let u = await enlaceClaude() { NSWorkspace.shared.open(u) } else {
+                aviso(App.uno.paneles.contains { $0.faltaClave } ? "Entra antes en Omnia con la contraseña, en la ventana de Cámaras o de Misas." : "No se ha podido leer el enlace de Claude en Omnia. Vuelve a intentarlo.")
+            }
+        }
+    }
+    func enlaceClaude() async -> URL? {
+        // La ventana de Cámaras tiene cargada la portada de Omnia, con la sesión abierta.
+        guard let omnia = App.uno.paneles.first(where: { $0.datos.id == "camaras" }) else { return nil }
+        let js = """
+            const caja = [...document.querySelectorAll('#vistas .vista')].find((c) => c.querySelector('h3').textContent.toLowerCase().startsWith(cual));
+            const puesto = caja?.querySelector('a.editar')?.getAttribute('href');
+            if (puesto) return puesto;
+            const r = await fetch('/api/enlaces');
+            return r.ok ? (await r.json())[cual] || null : null;
+            """
+        let r = try? await omnia.web.callAsyncJavaScript(js, arguments: ["cual": datos.id], contentWorld: .page)
+        guard let t = r as? String, let u = URL(string: t), u.scheme == "https", u.host == "claude.ai" else { return nil }
+        return u
     }
 
     // MARK: Minimizar, ampliar y colocar
