@@ -2,7 +2,7 @@
   html:root:root { --granate: #ffcf98; --granate-2: #ffdcb5; --suave: rgba(255, 207, 152, .16); --oro: #ffcf98; --tinta: var(--v-texto); --gris: var(--v-suave); --linea: var(--v-borde); --fondo: var(--v-campo); --papel: var(--v-placa); --sobre: #2a1a45;
     --serif: system-ui, -apple-system, sans-serif; }
   html:root:root[data-vidrio="claro"] { --granate: #8f4322; --granate-2: #7a3c12; --oro: #7a3c12; --sobre: #fff; --suave: rgba(190, 110, 50, .14); }
-  header { padding-top: 8px; } .volver { display: none !important; }
+  header { padding-top: 8px; } .volver, #bOm { display: none !important; }
   h1 { color: var(--v-texto); font-size: 1.3rem; }
   .b, .chip { border-radius: 999px; }
   .b:not(.pri):not(.txt) { background: var(--v-boton); box-shadow: var(--v-brillo); }
@@ -12,4 +12,19 @@
   dialog { border-radius: 26px 26px 0 0; } @media (min-width: 700px) { dialog { border-radius: 26px; } }
   dialog::backdrop { background: rgba(14, 8, 36, .5); }
   #aviso, #cola:not([data-e=mal]) { background: #fff; color: #2a1a45; }
+  /* Lista, semana y mes: selector de cristal, y el calendario aprovecha las ventanas anchas */
+  .modo { background: var(--v-campo); border-radius: 999px; box-shadow: inset 0 0 0 1px var(--v-borde); }
+  .modo::before { background: var(--v-activo); border-radius: 999px; box-shadow: var(--v-brillo); }
+  .modo button { border-radius: 999px; color: var(--v-texto); }
+  .modo button[aria-checked=true] { color: var(--v-texto); }
+  .sem strong { padding-left: 8px; }
+  .cs .cel.sel, .cm .nd[aria-pressed=true] { background: var(--v-placa-2); }
+  .cs .cel.sel { border-radius: 0; }
+  .blo { border-radius: 9px; }
+  .nd[aria-pressed=true] b { box-shadow: 0 0 0 2px var(--granate); }
+  @media (min-width: 900px) {
+    #cua:not([hidden]), .sem:has(~ #cua:not([hidden])) .ancho { max-width: 1180px; }
+    .blo { font-size: .95rem; padding: 8px; } .pts i, .pts i.pu { font-size: .88rem; padding: 2px 5px; }
+    #det { max-width: 760px; margin: 0 auto; }
+  }
 }

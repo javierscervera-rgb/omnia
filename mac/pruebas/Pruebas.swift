@@ -59,6 +59,14 @@ enum Pruebas {
                 let r = await js(id, "return document.adoptedStyleSheets.length + '|' + document.documentElement.dataset.vidrio + '|' + getComputedStyle(document.body).backgroundColor + '|' + document.body.innerText.length")
                 apunta("cristal en \(id)", "\(r ?? "")".hasPrefix("1|oscuro|rgba(0, 0, 0, 0)"), r ?? "nada")
             }
+            // Misas: lista, semana y mes, sin el enlace al portal
+            var vistas: [String] = []
+            for m in ["semana", "mes", "lista"] {
+                let r = await js("misas", "document.querySelector('[data-m=\(m)]').click(); await new Promise(r => setTimeout(r, 600)); return [!document.querySelector('#cua').hidden, document.querySelectorAll('#cua .blo').length > 0, document.querySelectorAll('#cua .cm .nd').length >= 28, getComputedStyle(document.querySelector('#bOm')).display].join()")
+                vistas.append("\(r ?? "nada")")
+                if m != "lista" { panel("misas").alternarAmpliada(); await foto("18-misas-\(m)"); panel("misas").alternarAmpliada() }
+            }
+            apunta("vistas de Misas", vistas[0] == "true,true,false,none" && vistas[1] == "true,false,true,none" && vistas[2].hasPrefix("false") && vistas[2].hasSuffix("none"), vistas.joined(separator: "|"))
             // Una cámara a toda la ventana, y vuelta con Reducir y con Esc
             let toda = """
               const c = document.querySelectorAll('#lista-camaras .vista')[1], b = c.querySelector('.ampliar');
