@@ -55,6 +55,7 @@ async function atender(request, env) {
   if (!(await sesionValida(env, request))) {
     return ruta.startsWith("/api/") ? json({ error: "Hay que entrar con la contraseña." }, 401) : entrada(401);
   }
+  if (ruta === "/api/enlaces") return json({ pantalla: env.ENLACE_PANTALLA || null });
   if (ruta === "/api/misas") return misas(request, env);
   if (ruta.startsWith("/api/")) return camaras(request, env, ruta);
   return env.ASSETS.fetch(request);

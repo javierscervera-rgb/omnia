@@ -114,3 +114,9 @@ test("misas: las reglas de la página y del script de Google son las mismas", as
   const [n, g] = await Promise.all(["../public/misas/nucleo.js", "../google/misas.gs"].map((f) => readFile(new URL(f, import.meta.url), "utf8")));
   assert.ok(g.includes(n));
 });
+test("enlaces: pide sesión y no falla si falta el de la pantalla", async () => {
+  assert.equal((await pide(env(), "/api/enlaces")).status, 401);
+  const h = { headers: { Cookie: await cookie(env()) } };
+  assert.deepEqual(await (await pide(env(), "/api/enlaces", h)).json(), { pantalla: null });
+  assert.deepEqual(await (await pide(env({ ENLACE_PANTALLA: "https://ejemplo.es/" }), "/api/enlaces", h)).json(), { pantalla: "https://ejemplo.es/" });
+});

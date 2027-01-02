@@ -20,6 +20,8 @@ var AJUSTES_INICIALES = {
   festivoVerano: [
     { h: '09:30', quien: 'don Santiago' }, { h: '11:00', quien: 'don Javier' }, { h: '20:00', quien: 'don Gonzalo' }
   ],
+  // misas de cada semana fuera de la parroquia, sin confesiones (ds: 0 = domingo)
+  fijas: [{ ds: 6, h: '11:00', quien: 'don Gonzalo', lugar: 'Residencia', dur: 30 }],
   durLaborable: 30,
   durFestivo: 45,
   mananaFestivo: '09:30', // a qué misa van las intenciones «de mañana» en domingos y festivos
@@ -62,7 +64,7 @@ function tipoDia(f, aj) {
   if (esTriduo(f)) return 'ninguna';
   return diaSemana(f) === 0 || festivoDe(f, aj) ? 'festivo' : 'laborable';
 }
-/* Misas que tocan un día: [{h, dur, celebra}] */
+/* Misas que tocan un día: [{h, dur, celebra, lugar?}]. Sin lugar es en la parroquia. */
 function planDia(f, aj) {
   var t = tipoDia(f, aj);
   if (t === 'ninguna') return [];
@@ -73,11 +75,16 @@ function planDia(f, aj) {
   var vispera = ds === 6 || tipoDia(sumaDias(f, 1), aj) === 'festivo'; // la misa de la tarde ya es de domingo o de fiesta
   return filas.filter(function (x) { return sin.indexOf(x.h) < 0; }).map(function (x) {
     return { h: x.h, dur: fes || vispera && x.h >= '14:00' ? aj.durFestivo : aj.durLaborable, celebra: typeof x.quien === 'string' ? x.quien : x.quien[i] };
-  });
+  }).concat((aj.fijas || []).filter(function (x) { return x.ds === ds; }).map(function (x) {
+    return { h: x.h, dur: x.dur, celebra: x.quien, lugar: x.lugar };
+  }));
 }
+/* A la misma hora puede haber una misa en la parroquia y otra fuera */
+function claveMisa(x) { return x.h + '|' + (x.lugar || ''); }
 /* Turno de la intención mensual que le toca a una misa: 'M', 'T' o '' */
-function turnoDe(h, plan, aj) {
-  var hs = plan.map(function (x) { return x.h; });
+function turnoDe(h, plan, aj, lugar) {
+  if (lugar) return ''; // las intenciones mensuales son solo de la parroquia
+  var hs = plan.filter(function (x) { return !x.lugar; }).map(function (x) { return x.h; });
   var man = hs.filter(function (x) { return x < '14:00'; }), tar = hs.filter(function (x) { return x >= '14:00'; });
   var m = man.indexOf(aj.mananaFestivo) >= 0 ? aj.mananaFestivo : man[0];
   if (h === m) return 'M';
@@ -115,7 +122,7 @@ function punto(n) { n = normSacerdote(n); return n === POR_DET ? '' : n === 'don
 function conPunto(n) { return (punto(n) || '· ') + mayus(n || POR_DET); }
 function tituloConf(q) { return 'Confesiones ' + conPunto(q); }
 function tituloMisa(m) {
-  return (m.funeral ? 'Funeral ' : 'Sta. Misa ') + conPunto(m.celebra) + (m.puntual ? ' · ' + m.puntual.split('\n').join(', ') : '');
+  return (m.funeral ? 'Funeral ' : 'Sta. Misa ') + (m.lugar ? m.lugar + ' ' : '') + conPunto(m.celebra) + (m.puntual ? ' · ' + m.puntual.split('\n').join(', ') : '');
 }
 var ETIQUETAS = [['celebra', 'Celebra'], ['liturgia', 'Liturgia'], ['mensual', 'Intención mensual'], ['puntual', 'Intención puntual'], ['nota', 'Nota']];
 function descMisa(m) {
@@ -157,12 +164,14 @@ function leerDesc(s) {
 }
 /* Detrás de «Misa», «Funeral» o «Confesiones» va un separador o algo que parezca un sacerdote («Misa de Navidad» no lo es) */
 var RE_QUIEN = '(?:\\s*[·:\\-–]\\s*(.*)|\\s*((?:[🟡🟢🔵]|don\\s|d\\.|p\\.|padre\\s|mons|javier|gonzalo|santiago|por determinar).*))?$';
-function leerTitulo(t) {
-  t = String(t || '').trim();
+/* «lugar»: el que ya tenía la misa. «Residencia» se reconoce siempre. */
+function leerTitulo(t, lugar) {
+  var sitio = '', re = new RegExp('^((?:(?:sta\\.?|santa)\\s+)?(?:misa|funeral))\\s+(' + (lugar ? lugar.replace(/[.*+?^${}()|[\]\\]/g, '\\$&') + '|' : '') + 'residencia)(?=\\s|$)', 'i');
+  t = String(t || '').trim().replace(re, function (x, a, b) { sitio = lugar && sinTildes(b) === sinTildes(lugar) ? lugar : 'Residencia'; return a; });
   var m = new RegExp('^(?:(?:sta\\.?|santa)\\s+)?(misa|funeral)' + RE_QUIEN, 'iu').exec(t);
-  if (!m) { m = /^funeral\s+(?:(?:por|de)\s+)?(.+)$/i.exec(t); return m && { celebra: null, puntual: m[1], funeral: true }; }
+  if (!m) { m = /^funeral\s+(?:(?:por|de)\s+)?(.+)$/i.exec(t); return m && { celebra: null, puntual: m[1], funeral: true, lugar: sitio }; }
   var p = (m[2] || m[3] || '').split(/\s+·\s+/);
-  return { celebra: p[0].trim() ? normSacerdote(p[0]) : null, puntual: p.slice(1).join(' · ').trim(), funeral: /^f/i.test(m[1]) };
+  return { celebra: p[0].trim() ? normSacerdote(p[0]) : null, puntual: p.slice(1).join(' · ').trim(), funeral: /^f/i.test(m[1]), lugar: sitio };
 }
 function leerConf(t) {
   var m = new RegExp('^confesi[oó]n(?:es)?' + RE_QUIEN, 'iu').exec(String(t || '').trim()), q = m && (m[1] || m[2] || '').trim();

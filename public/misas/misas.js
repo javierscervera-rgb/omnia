@@ -52,7 +52,7 @@ var demo = (function () {
   ].map(function (x, i) { return { id: 'i' + i, dia: x[0], turno: x[1], tipo: x[2], texto: x[3], hasta: x[4], nota: '' }; });
   function dia(f, a) {
     var p = planDia(f, a);
-    return p.map(function (x) { return { id: 'm' + (++n), f: f, h: x.h, dur: x.dur, celebra: x.celebra, liturgia: liturgiaDe(f, x.h, a, S.lit), mensual: mensualDe(f, turnoDe(x.h, p, a), ints), puntual: '', nota: '', conf: true, confiesa: confesorDe(x.celebra) }; });
+    return p.map(function (x) { return { id: 'm' + (++n), f: f, h: x.h, dur: x.dur, celebra: x.celebra, liturgia: liturgiaDe(f, x.h, a, S.lit), mensual: mensualDe(f, turnoDe(x.h, p, a, x.lugar), ints), puntual: '', nota: '', lugar: x.lugar || '', conf: !x.lugar, confiesa: x.lugar ? '' : confesorDe(x.celebra) }; });
   }
   function todas() { if (!ms) { ms = []; for (var i = 0; i <= 90; i++) ms = ms.concat(dia(sumaDias(HOY, i), aj)); } return ms; }
   return {
@@ -70,7 +70,7 @@ var demo = (function () {
       var antes = clon(ints), x = d.item;
       if (d.borrar) ints = ints.filter(function (i) { return i.id !== x.id; });
       else ints = ponInt(ints, clon(x));
-      todas().forEach(function (m) { var p = planDia(m.f, aj), t = turnoDe(m.h, p, aj); if (t && m.mensual === mensualDe(m.f, t, antes)) m.mensual = mensualDe(m.f, t, ints); });
+      todas().forEach(function (m) { var p = planDia(m.f, aj), t = turnoDe(m.h, p, aj, m.lugar); if (t && m.mensual === mensualDe(m.f, t, antes)) m.mensual = mensualDe(m.f, t, ints); });
       return { intenciones: ints };
     },
     ajustes: function (d) { Object.assign(aj, clon(d.ajustes)); ms = null; return { ajustes: aj }; }
@@ -93,7 +93,7 @@ var APLICA = {
     var antes = st.ints, x = op.d.item;
     st.ints = op.d.borrar ? antes.filter(function (i) { return i.id !== x.id; }) : ponInt(antes, clon(x));
     st.misas.forEach(function (m) {
-      var t = m.f >= HOY && turnoDe(m.h, planDia(m.f, st.aj), st.aj);
+      var t = m.f >= HOY && turnoDe(m.h, planDia(m.f, st.aj), st.aj, m.lugar);
       if (t && m.mensual === mensualDe(m.f, t, antes)) m.mensual = mensualDe(m.f, t, st.ints);
     });
   },
@@ -132,7 +132,7 @@ function envia(op) {
   if (!op.nueva || !op.dudosa) return va();
   // un intento anterior pudo llegar a Google aunque no contestara: se mira antes de crearla otra vez
   return api('misas', { desde: d.f, hasta: d.f }).then(function (r) {
-    return r.misas.filter(function (x) { return x.h === d.h && x.celebra === d.celebra && x.puntual === d.puntual; })[0] || va();
+    return r.misas.filter(function (x) { return x.h === d.h && x.celebra === d.celebra && x.puntual === d.puntual && (x.lugar || '') === (d.lugar || ''); })[0] || va();
   });
 }
 function corre() {
@@ -228,7 +228,7 @@ function porDias() {
 /* Más allá de un año las misas aún no existen: se enseña lo que tocará */
 function previstas(f, ms) {
   if (!S.hasta || f <= S.hasta) return [];
-  return planDia(f, S.aj).filter(function (x) { return !ms.some(function (m) { return m.h === x.h; }); });
+  return planDia(f, S.aj).filter(function (x) { return !ms.some(function (m) { return claveMisa(m) === claveMisa(x); }); });
 }
 function pinta() {
   if (!S.dia || S.vista !== 'misas') return;
@@ -316,7 +316,7 @@ function cabeza(x, mes) {
 function cuadroSemana(xs) {
   function bloque(m, real) {
     var t = m.h + ' ' + corto(m.celebra), at = { class: 'blo ' + tono(m.celebra) + (real ? '' : ' pre') };
-    var dentro = [el('b', {}, m.h), el('span', {}, corto(m.celebra)), m.funeral && el('em', {}, 'Funeral'), m.puntual && el('em', { class: 'pu' }, m.puntual.split('\n').join(', '))];
+    var dentro = [el('b', {}, m.h), el('span', {}, corto(m.celebra)), m.lugar && el('em', { class: 'pu' }, m.lugar), m.funeral && el('em', {}, 'Funeral'), m.puntual && el('em', { class: 'pu' }, m.puntual.split('\n').join(', '))];
     if (!real) return el('div', at, dentro);
     at.type = 'button'; at['data-k'] = m.id + 'blo'; at['aria-label'] = 'Editar la misa de las ' + t + (m.puntual ? ', ' + m.puntual : ''); at.on = { click: function () { S.dia = m.f; pinta(); abreMisa(m); } };
     return el('button', at, dentro);
@@ -333,7 +333,7 @@ function cuadroMes(xs) {
   return el('div', { class: 'cm' }, xs.slice(0, 7).map(function (x) { return el('span', { class: 'ds', 'aria-hidden': 'true' }, DS[diaSemana(x[0])].slice(0, 3)); }), xs.map(function (x) {
     var b = cabeza(x, true), l = x[1].map(function (m) { return [m, '']; }).concat(x[2].map(function (m) { return [m, ' pre']; })).sort(function (p, q) { return p[0].h < q[0].h ? -1 : 1; });
     if (x[0].slice(0, 7) !== S.dia.slice(0, 7)) b.classList.add('fue');
-    b.append(el('span', { class: 'pts' }, l.map(function (y) { return el('i', { class: tono(y[0].celebra) + y[1] + (y[0].funeral || y[0].puntual ? ' pu' : '') }, el('span', {}, y[0].h + ' ' + corto(y[0].celebra))); })));
+    b.append(el('span', { class: 'pts' }, l.map(function (y) { return el('i', { class: tono(y[0].celebra) + y[1] + (y[0].funeral || y[0].puntual ? ' pu' : '') }, el('span', {}, y[0].h + ' ' + corto(y[0].celebra) + (y[0].lugar ? ' · ' + y[0].lugar : ''))); })));
     return b;
   }));
 }
@@ -342,7 +342,7 @@ function mueve(n) { elige(S.modo === 'mes' ? (function (f) { return f.slice(0, 7
 function pintaDia(f, ms, cambiando, lista) {
   var l = S.lit[f], t = tipoDia(f, S.aj), prev = previstas(f, ms);
   var ul = el('ul', { class: 'lista' }, ms.map(function (m) { return el('li', {}, pintaMisa(m)); }));
-  prev.forEach(function (x) { ul.append(el('li', { class: 'prev' }, el('b', {}, x.h), el('span', {}, nombre(x.celebra)))); });
+  prev.forEach(function (x) { ul.append(el('li', { class: 'prev' }, el('b', {}, x.h), el('span', {}, nombre(x.celebra) + (x.lugar ? ' · ' + x.lugar : '')))); });
   if (prev.length) ul.append(el('li', { class: 'nada' }, 'Horario previsto. Aún no se puede cambiar.'));
   if (!ul.children.length) ul.append(el('li', { class: 'nada' }, !lista ? 'Cargando…' : f < HOY ? 'Sin misas guardadas.' : esTriduo(f) ? 'Triduo Pascual: añade aquí las celebraciones.' : 'No hay misas este día.'));
   var d = el('article', { class: 'dia' + (f === HOY ? ' hoy' : '') },
@@ -368,7 +368,7 @@ function pintaMisa(m) {
     return s;
   }
   var li = [];
-  if (m.funeral) li.push(el('li', {}, el('span', { class: 'etq', style: 'margin:0' }, 'Funeral')));
+  if (m.funeral || m.lugar) li.push(el('li', {}, m.lugar && el('span', { class: 'etq', style: 'margin:0 6px 0 0' }, m.lugar), m.funeral && el('span', { class: 'etq', style: 'margin:0' }, 'Funeral')));
   if (m.puntual) li.push(el('li', { class: 'pun' }, m.puntual.split('\n').join(', ')));
   (m.mensual ? m.mensual.split('\n') : []).forEach(function (x) { li.push(el('li', { class: /\(revisar: /.test(x) ? 'ven' : '' }, x)); });
   if (m.nota) li.push(el('li', {}, 'Nota: ' + m.nota));
@@ -376,7 +376,7 @@ function pintaMisa(m) {
     el('span', { class: 'h' }, m.h, el('small', {}, m.dur + ' min')),
     el('div', { class: 'q' },
       desple('cel', 'Celebra', m.celebra, [], function (x) { guardaMisa(m, conCelebra(m, x)); }),
-      el('div', { class: 'c' }, el('span', { 'aria-hidden': 'true' }, 'Confiesa'), desple('con', 'Confiesa', m.conf ? m.confiesa : '-', [['-', 'Sin confesiones']], function (x) { guardaMisa(m, x === '-' ? { conf: false, confiesa: '' } : { conf: true, confiesa: x }); }))),
+      (m.conf || !m.lugar) && el('div', { class: 'c' }, el('span', { 'aria-hidden': 'true' }, 'Confiesa'), desple('con', 'Confiesa', m.conf ? m.confiesa : '-', [['-', 'Sin confesiones']], function (x) { guardaMisa(m, x === '-' ? { conf: false, confiesa: '' } : { conf: true, confiesa: x }); }))),
     el('button', { type: 'button', class: 'b txt', 'data-k': m.id + 'ed', 'aria-label': 'Editar la misa de las ' + m.h + ' del ' + fechaLarga(m.f), on: { click: abrir } }, 'Editar'),
     li.length ? el('ul', { on: { click: abrir } }, li) : null);
 }
@@ -453,23 +453,24 @@ function abreMisa(m) {
   }
   function esFun() { return fun.getAttribute('aria-pressed') === 'true'; }
   punC.insertBefore(el('div', { class: 'chips' }, TIPOS.map(function (t) { return el('button', { type: 'button', class: 'chip', on: { click: function () { ponPrefijo(pun, t[0]); } } }, t[1]); }), fun, el('button', { type: 'button', class: 'chip', on: { click: ponPueblo } }, 'PRO POPULO')), pun);
+  var lug = el('input', { value: m.lugar || '', placeholder: 'En la parroquia' });
   var men = el('textarea', { value: m.mensual }), nota = el('textarea', { value: m.nota });
   abre(nueva ? 'Nueva misa' : fechaLarga(m.f), [
     campo("Día", fecha),
     el('div', { class: 'dos' }, campo('Hora', hora), campo('Duración', dur)),
     cel.n, campo('Confiesa', con, 'Desde 30 minutos antes y durante la misa.'),
     punC, campo('Intención mensual', men, 'Si la cambias aquí, solo cambia en esta misa. Para todos los meses, usa la pestaña Intenciones.'),
-    litC, campo('Nota', nota)
+    litC, campo('Lugar', lug, 'Solo si es fuera de la parroquia, por ejemplo «Residencia». Sale en el título.'), campo('Nota', nota)
   ], [
     !nueva && dosPasos('Quitar misa', '¿Seguro? Toca otra vez', function () { cierra(); quitaMisa(m); }),
     el('button', { class: 'b pri' }, 'Guardar')
   ], function () {
     if (!hora.value || !fecha.value) return aviso('Falta el día o la hora.');
-    var c = celebra(), d = { f: fecha.value, h: hora.value.slice(0, 5), dur: Number(dur.value), celebra: c, liturgia: lit.value.trim(), mensual: men.value.trim(), puntual: pun.value.trim(), nota: nota.value.trim(), funeral: esFun(), conf: con.value !== '-', confiesa: con.value === '-' ? '' : con.value || confesorDe(c) };
+    var c = celebra(), d = { f: fecha.value, h: hora.value.slice(0, 5), dur: Number(dur.value), celebra: c, liturgia: lit.value.trim(), mensual: men.value.trim(), puntual: pun.value.trim(), nota: nota.value.trim(), funeral: esFun(), lugar: lug.value.trim(), conf: con.value !== '-', confiesa: con.value === '-' ? '' : con.value || confesorDe(c) };
     // si se cambia de día u hora y la liturgia era la automática, se recalcula
     if ((d.f !== m.f || d.h !== m.h) && d.liturgia === liturgiaDe(m.f, m.h, S.aj, S.lit)) d.liturgia = liturgiaDe(d.f, d.h, S.aj, S.lit);
     var cambia = {};
-    Object.keys(d).forEach(function (k) { if (nueva || d[k] !== (k === 'puntual' ? m[k].split('\n').join(', ') : k === 'funeral' ? !!m[k] : m[k])) cambia[k] = d[k]; });
+    Object.keys(d).forEach(function (k) { if (nueva || d[k] !== (k === 'puntual' ? m[k].split('\n').join(', ') : k === 'funeral' ? !!m[k] : k === 'lugar' ? m[k] || '' : m[k])) cambia[k] = d[k]; });
     cierra(); guardaMisa(m, cambia);
     if (d.f !== m.f) irA(d.f);
   });
@@ -568,17 +569,31 @@ function pintaAj() {
     });
   }
   pintaF();
+  a.fijas = a.fijas || [];
+  var lx = el('div', { class: 'lista' }), xd = el('select', {}, [1, 2, 3, 4, 5, 6, 0].map(function (i) { return el('option', { value: i, selected: i === 6 }, mayus(DS[i])); })), xh = el('input', { type: 'time', value: '11:00' }), xl = el('input', { placeholder: 'Ej.: Residencia' }), xq = selSacerdote('don Gonzalo'), xm = el('input', { type: 'number', min: 10, max: 240, step: 5, value: 30 });
+  function pintaX() {
+    lx.textContent = '';
+    if (!a.fijas.length) lx.append(el('div', { class: 'nada' }, 'No hay ninguna.'));
+    a.fijas.forEach(function (x, i) {
+      lx.append(el('div', { class: 'fila' }, el('span', {}, mayus(DS[x.ds]) + ', ' + x.h + ' · ' + x.lugar, el('small', { style: 'display:block;color:var(--gris)' }, nombre(x.quien) + ' · ' + x.dur + ' minutos')),
+        el('button', { type: 'button', class: 'b txt', 'aria-label': 'Quitar la misa de ' + DS[x.ds] + ' en ' + x.lugar, on: { click: function () { a.fijas.splice(i, 1); pintaX(); } } }, 'Quitar')));
+    });
+  }
+  pintaX();
   var ff = el('input', { type: 'date' }), fn = el('input', { placeholder: 'Nombre de la fiesta' }), fr = el('input', { type: 'checkbox', checked: true });
   var g = el('button', { type: 'button', class: 'b pri', on: { click: function () {
     cola = cola.filter(function (o) { return o.accion !== 'ajustes' || o.estado === 'envia'; });
     encola({ accion: 'ajustes', hecho: 'Ajustes guardados. Las misas ya creadas se irán actualizando poco a poco; puede tardar un rato.',
-      d: { ajustes: clon({ laborable: a.laborable, festivo: a.festivo, laborableVerano: a.laborableVerano, festivoVerano: a.festivoVerano, durLaborable: a.durLaborable, durFestivo: a.durFestivo, mananaFestivo: a.mananaFestivo, festivos: a.festivos }) } });
+      d: { ajustes: clon({ laborable: a.laborable, festivo: a.festivo, laborableVerano: a.laborableVerano, festivoVerano: a.festivoVerano, durLaborable: a.durLaborable, durFestivo: a.durFestivo, mananaFestivo: a.mananaFestivo, festivos: a.festivos, fijas: a.fijas }) } });
   } } }, 'Guardar ajustes');
-  v.append(el('p', {}, 'Estos son los valores por defecto. Lo que hayas cambiado a mano en una misa se respeta.'),
+  v.append(el('p', {}, 'Estos son los valores por defecto. Los cambios valen de hoy en adelante: los días pasados se quedan como estaban. Lo que hayas cambiado a mano en una misa también se respeta.'),
     el('h2', { class: 'sec' }, 'De lunes a sábado'), rejilla('laborable'),
     el('h2', { class: 'sec' }, 'Domingos y festivos'), rejilla('festivo'),
     el('h2', { class: 'sec' }, 'Julio y agosto, de lunes a sábado'), rejilla('laborableVerano'),
     el('h2', { class: 'sec' }, 'Julio y agosto, domingos y festivos'), rejilla('festivoVerano'),
+    el('h2', { class: 'sec' }, 'Cada semana, fuera de la parroquia'), lx,
+    el('div', { class: 'dos' }, campo('Día', xd), campo('Hora', xh)), el('div', { class: 'dos' }, campo('Lugar', xl), campo('Minutos', xm)), campo('Celebra', xq, 'Van sin confesiones ni intención mensual.'),
+    el('button', { type: 'button', class: 'b', on: { click: function () { if (!xh.value || !xl.value.trim()) return aviso('Falta la hora o el lugar.'); a.fijas.push({ ds: Number(xd.value), h: xh.value.slice(0, 5), quien: xq.value, lugar: xl.value.trim(), dur: Number(xm.value) || 30 }); xl.value = ''; pintaX(); } } }, 'Añadir misa'),
     el('h2', { class: 'sec' }, 'Duración e intenciones'),
     el('div', { class: 'dos' }, campo('Diario (minutos)', num('durLaborable')), campo('Festivo (minutos)', num('durFestivo'))),
     el('p', { class: 'ayuda' }, 'La de festivo vale también para la misa de la tarde de los sábados y vísperas de fiesta.'),
