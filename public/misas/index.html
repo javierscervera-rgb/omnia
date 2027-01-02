@@ -9,7 +9,7 @@
 <link rel="icon" href="/favicon.png">
 <link rel="apple-touch-icon" href="/apple-touch-icon.png">
 <title>Misas y confesiones</title>
-<meta name="claude:search" content="Agenda semanal de misas y confesiones de una parroquia: quién celebra, quién confiesa, liturgia e intenciones de cada misa. Se editan las misas, las intenciones mensuales y los horarios por defecto, y los cambios van a un calendario de Google.">
+<meta name="claude:search" content="Agenda de misas y confesiones de una parroquia: quién celebra, quién confiesa, liturgia e intenciones de cada misa. Se editan las misas, las intenciones mensuales y los horarios por defecto, y los cambios van a un calendario de Google.">
 <style>
 :root{--granate:#7a0006;--granate-2:#a3141c;--suave:#f6e9e8;--oro:#a87a1c;--tinta:#211a19;--gris:#6a5f5d;--linea:#e6dcd8;--fondo:#f7f3f0;--papel:#fff;--sobre:#fff;
 --sans:system-ui,-apple-system,"Segoe UI",Roboto,Arial,sans-serif;--serif:"Iowan Old Style","Palatino Linotype",Palatino,Georgia,serif;
@@ -34,12 +34,54 @@ h2{font:600 1.3rem/1.2 var(--serif);margin:0}
 a.b{display:inline-block;text-decoration:none}
 .b.txt{background:none;border-color:transparent;color:var(--granate);padding:8px 10px}
 .b[disabled]{opacity:.5}
-/* semana */
+/* barra y selector de vista */
 .sem{position:sticky;top:0;z-index:5;background:var(--fondo);border-bottom:1px solid var(--linea);padding:8px 0}
-.sem .ancho{display:flex;align-items:center;gap:6px}
-.sem strong{flex:1;text-align:center;font-weight:600}
+.sem .ancho{display:flex;flex-wrap:wrap;align-items:center;gap:6px}
+.sem strong{flex:1;font:600 1.15rem/1.2 var(--serif)}
 .sem .b{min-width:44px;padding:6px 10px}
-.dia{margin:20px 0 0;scroll-margin-top:70px}
+.sem a.b{padding-left:0}
+.modo{--i:0;position:relative;display:grid;grid-template-columns:repeat(3,1fr);flex:1 1 100%;background:var(--linea);border-radius:12px;padding:3px;touch-action:pan-y;user-select:none;-webkit-user-select:none}
+.modo::before{content:"";position:absolute;inset:3px auto 3px 3px;width:calc((100% - 6px)/3);border-radius:9px;background:var(--papel);box-shadow:0 1px 3px rgba(40,10,10,.22);transform:translateX(calc(var(--i)*100%));transition:transform .22s ease}
+.modo button{position:relative;border:0;background:none;min-height:38px;border-radius:9px;font-weight:600;color:var(--gris)}
+.modo button[aria-checked=true]{color:var(--granate)}
+@media(min-width:620px){.modo{flex:0 1 300px;order:1}.sem strong{padding-left:8px}}
+@media(prefers-reduced-motion:reduce){.modo::before{transition:none}}
+#dias{overflow-anchor:none}
+#tope{padding:18px 0 0;text-align:center}
+/* semana y mes */
+#cua{--am:#f6e3a1;--am2:#c99a12;--ve:#cfe8cf;--ve2:#3b8a48;--az:#cfe0f5;--az2:#2f6fb7;--gr:#e7e1de;--gr2:#9b8f8b;padding-top:10px}
+@media(prefers-color-scheme:dark){#cua{--am:#4f4013;--am2:#e0b83c;--ve:#1f4127;--ve2:#6cbf7a;--az:#1e3858;--az2:#77ace6;--gr:#3a302e;--gr2:#9b8f8b}}
+.am{--f:var(--am);--g:var(--am2)}.ve{--f:var(--ve);--g:var(--ve2)}.az{--f:var(--az);--g:var(--az2)}.gr{--f:var(--gr);--g:var(--gr2)}
+.cs,.cm{display:grid;grid-template-columns:repeat(7,minmax(0,1fr));margin:0 -8px;touch-action:pan-y}
+.nd{border:0;background:none;padding:4px 0;display:flex;flex-direction:column;align-items:center;gap:2px;min-width:0;border-radius:10px}
+.nd small{font-size:.8rem;color:var(--gris)}
+.nd b{font-weight:600;min-width:32px;height:32px;line-height:32px;border-radius:99px;text-align:center;font-variant-numeric:tabular-nums}
+.nd.fes b{color:var(--granate)}
+.nd.hoy b{background:var(--granate);color:var(--sobre)}
+.nd[aria-pressed=true] b{box-shadow:0 0 0 2px var(--fondo),0 0 0 4px var(--granate)}
+.cs .cel{display:flex;flex-direction:column;gap:3px;padding:5px 1.5px;min-height:56px;border-radius:0}
+.cs .cel.tar{border-top:1px solid var(--linea)}
+.cs .cel.sel{background:var(--suave)}
+.blo{position:relative;border:0;border-left:3px solid var(--g);background:var(--f);border-radius:6px;padding:5px 0 5px 3px;text-align:left;min-height:46px;overflow:hidden;font-size:.66rem;letter-spacing:-.025em;line-height:1.3}
+.blo b{display:block;font-size:.8rem;font-variant-numeric:tabular-nums}
+.blo span,.blo em{display:block;overflow:hidden;white-space:nowrap;font-style:normal}
+.blo em{font-weight:600;color:var(--granate)}
+.blo em.pu{text-overflow:ellipsis}
+.pre{opacity:.5}
+.cm .ds{text-align:center;font-size:.8rem;color:var(--gris);padding:4px 0}
+.cm .nd{border-top:1px solid var(--linea);border-radius:0;min-height:62px;padding:5px 1px}
+.cm .nd[aria-pressed=true]{background:var(--suave)}
+.cm .fue{opacity:.4}
+.pts{display:flex;flex-wrap:wrap;justify-content:center;gap:3px;max-width:36px}
+.pts i{width:9px;height:9px;border-radius:99px;background:var(--g);font-style:normal}
+.pts i.pu{box-shadow:0 0 0 1.5px var(--fondo),0 0 0 3px var(--granate);margin:0 1px}
+.pts i span{display:none}
+.ley{display:flex;flex-wrap:wrap;gap:2px 14px;font-size:.88rem;color:var(--gris);margin:10px 0 0}
+@media(min-width:700px){.cs,.cm{margin:0}#aro{display:none}.blo{font-size:.88rem;letter-spacing:0;padding:6px 6px}.blo b{font-size:.95rem}.cs .cel{padding:6px 3px}
+.pts{display:block;max-width:none;width:100%;text-align:left;padding:0 2px}.pts i,.pts i.pu{display:block;width:auto;height:auto;border-radius:5px;background:var(--f);border-left:3px solid var(--g);font-size:.78rem;padding:1px 3px;margin:0 0 2px;box-shadow:none;white-space:nowrap;overflow:hidden}.pts i.pu{font-weight:700}.pts i span{display:inline}}
+.prev{display:flex;gap:16px;padding:9px 14px;color:var(--gris)}
+.prev b{font:600 1.15rem/1.3 var(--serif);min-width:46px}
+.dia{margin:20px 0 0}
 .dia>div:first-child{display:flex;align-items:flex-start;gap:10px;padding:0 0 8px}
 .dia h2 small{display:block;font:400 .92rem/1.35 var(--sans);color:var(--gris);margin-top:3px}
 .dia .t{flex:1;min-width:0;border-left:5px solid var(--lit);padding-left:11px}
@@ -129,8 +171,13 @@ a{color:var(--granate)}
   <header><div class="ancho volver"><a href="/">‹ Omnia</a></div><div class="ancho"><h1 id="tit">Misas</h1><button class="b txt" id="bSus">Verlo en mi móvil</button></div></header>
   <main>
     <section id="v-misas">
-      <div class="sem"><div class="ancho"><button class="b" id="ant" aria-label="Semana anterior">‹</button><strong id="rango" aria-live="polite"></strong><button class="b" id="sig" aria-label="Semana siguiente">›</button><button class="b" id="bHoy">Hoy</button></div></div>
+      <div class="sem" id="barra"><div class="ancho">
+        <div class="modo" id="modo" role="radiogroup" aria-label="Vista"><button type="button" role="radio" data-m="lista">Lista</button><button type="button" role="radio" data-m="semana">Semana</button><button type="button" role="radio" data-m="mes">Mes</button></div>
+        <a class="b txt" id="bOm" href="/" hidden>‹ Omnia</a><button class="b" id="ant">‹</button><strong id="rango"></strong><button class="b" id="sig">›</button><button class="b" id="bHoy">Hoy</button>
+      </div></div>
+      <p class="ancho nada" id="tope" hidden>No hay misas anteriores guardadas.</p>
       <div class="ancho" id="dias"></div>
+      <div class="ancho" id="cua" hidden><div id="cuad"></div><p class="ley"><span>🟡 Javier</span><span>🟢 Gonzalo</span><span>🔵 Santiago y otros</span><span id="aro">Con aro: intención puntual o funeral</span></p><div id="det"></div></div>
     </section>
     <section id="v-int" class="ancho" hidden>
       <p>Se repiten cada mes en el mismo día. Al cambiarlas aquí se actualizan también en las misas ya creadas.</p>
