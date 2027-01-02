@@ -7,7 +7,7 @@
  */
 var TZ = 'Europe/Madrid';
 var NOMBRE_CAL = 'Misas y confesiones';
-var DIAS_VISTA = 90;                       // con cuántos días de antelación se crean las misas
+var MESES_VISTA = 12;                      // las misas se crean por meses completos, contando el actual
 var URL_LITURGIA = 'https://raw.githubusercontent.com/javierscervera-rgb/omnia/main/public/misas/liturgia.json';
 var COLS_INT = ['id', 'dia', 'turno', 'tipo', 'texto', 'hasta', 'nota'];
 var MAX_MS = 270000;                       // Google corta a los 6 minutos
@@ -360,9 +360,21 @@ function creaDia_(f, aj, ints) {
   misasEntre_(f, f).forEach(function (m) { hay[m.h] = 1; });
   plan.forEach(function (x) { if (!hay[x.h]) creaMisa_(f, x.h, x.dur, datosDefecto_(f, x, plan, aj, ints)); });
 }
+/* Último día que debe estar creado: al empezar cada mes se añade uno más */
+function metaHasta_() {
+  var h = hoy_(), i = Number(h.slice(0, 4)) * 12 + Number(h.slice(5, 7)) - 1 + MESES_VISTA;
+  return sumaDias(Math.floor(i / 12) + '-' + dosCifras(i % 12 + 1) + '-01', -1);
+}
+/* Cada poco suelta el calendario para que quien esté guardando en la página no tenga que esperar */
+function respira_(lock, t) {
+  if (Date.now() - t.ms < 15000) return true;
+  lock.releaseLock(); Utilities.sleep(1500);
+  t.ms = Date.now();
+  return lock.tryLock(30000);
+}
 /* Avanza lo que quede pendiente (crear días nuevos, aplicar ajustes). Si no le da tiempo, sigue en un minuto. */
 function continuar() {
-  var t0 = Date.now(), lock = LockService.getScriptLock(), p = props_(), falta = false;
+  var t0 = Date.now(), lock = LockService.getScriptLock(), p = props_(), falta = false, t = { ms: t0 };
   quitaDisparador_('continuar');
   if (!lock.tryLock(30000)) { ScriptApp.newTrigger('continuar').timeBased().after(60000).create(); return; }
   try {
@@ -370,18 +382,19 @@ function continuar() {
     var hasta = p.getProperty('HASTA') || sumaDias(hoy_(), -1);
     if (pend) {
       for (var g = pend.desde < hoy_() ? hoy_() : pend.desde; g <= hasta; g = sumaDias(g, 1)) {
-        if (Date.now() - t0 > MAX_MS) { falta = true; break; }
+        if (Date.now() - t0 > MAX_MS || !respira_(lock, t)) { falta = true; break; }
+        aj = ajustes_(); ints = intenciones_();
         rehaceDia_(g, pend.aj, aj, ints);
         pend.desde = sumaDias(g, 1);
         if (Number(g.slice(8)) % 5 === 0) p.setProperty('REHACER', JSON.stringify(pend));
       }
       if (falta) p.setProperty('REHACER', JSON.stringify(pend)); else p.deleteProperty('REHACER');
     }
-    var fin = sumaDias(hoy_(), DIAS_VISTA), f = sumaDias(hasta, 1);
+    var fin = metaHasta_(), f = sumaDias(hasta, 1);
     if (f < hoy_()) f = hoy_();
     for (; !falta && f <= fin; f = sumaDias(f, 1)) {
-      if (Date.now() - t0 > MAX_MS) { falta = true; break; }
-      creaDia_(f, aj, ints);
+      if (Date.now() - t0 > MAX_MS || !respira_(lock, t)) { falta = true; break; }
+      creaDia_(f, ajustes_(), intenciones_());
       p.setProperty('HASTA', f);
     }
   } finally { lock.releaseLock(); }
@@ -489,16 +502,18 @@ function confesorEn_(conf) {
   var l = textoPlano(conf.getDescription()).split('\n').filter(function (x) { return x.trim(); })[0] || '';
   return normSacerdote(l.replace(/^\s*confiesa\s*:/i, ''));
 }
-/* Recoge lo que se haya cambiado desde el móvil. Devuelve true si no le ha dado tiempo a terminar. */
-function sincronizar_(ms) {
+/* Recoge lo que se haya cambiado desde el móvil, empezando por «desde». Si no le da tiempo devuelve por dónde va; si termina, 0. */
+function sincronizar_(ms, desde) {
   var t0 = Date.now(), p = props_(), de = hoy_(), a = p.getProperty('HASTA') || de, evs = eventos_(sumaDias(de, -1), sumaDias(a, 30)), confs = {}, ids = {};
   var aj = ajustes_(), alarga = !p.getProperty('VISPERAS'); // una sola vez: las vísperas creadas con la duración de diario
   var pueblo = !p.getProperty('PRO_POPULO'); // una sola vez: las misas creadas antes de tener intención puntual habitual
   evs.forEach(function (ev) { ids[ev.getId()] = 1; });
   evs.forEach(function (ev) { var et = etiqueta_(ev); if (et && et.k === 'conf') confs[ev.getId()] = { ev: ev, m: et.m }; });
   for (var i = 0; i < evs.length; i++) {
-    if (ms && Date.now() - t0 > ms) return true;
-    var ev = evs[i], et = etiqueta_(ev);
+    var ev = evs[i], ini = ev.getStartTime().getTime();
+    if (desde && ini < desde) continue;
+    if (ms && Date.now() - t0 > ms) return ini;
+    var et = etiqueta_(ev);
     if (!esMisa_(ev, et) || diaDe_(ev.getStartTime()) < de) continue;
     var c = et && et.i === ev.getId() && et.c ? (confs[et.c] ? confs[et.c].ev : vivo_(et.c)) : null, m = leeMisa_(ev);
     if (alarga) alargaVispera_(m, aj);
@@ -511,7 +526,7 @@ function sincronizar_(ms) {
     var c = confs[k];
     if (diaDe_(c.ev.getStartTime()) >= de && !ids[c.m] && !vivo_(c.m)) c.ev.deleteEvent();
   });
-  return false;
+  return 0;
 }
 function alargaVispera_(m, aj) {
   var x = planDia(m.f, aj).filter(function (y) { return y.h === m.h; })[0];
@@ -520,17 +535,18 @@ function alargaVispera_(m, aj) {
   reintenta_(function () { m.ev.setTime(ini, fin); });
 }
 /* Va por tramos de un minuto y suelta el calendario entre ellos, para no bloquear a quien esté guardando en la página. */
-function alCambiar() {
+function alCambiar() { repasa_(0); }
+function seguir() { quitaDisparador_('seguir'); repasa_(Number(props_().getProperty('SIGUE')) || 0); }
+function repasa_(desde) {
   var t0 = Date.now(), falta = true;
   while (falta && Date.now() - t0 < 200000) {
     var lock = LockService.getScriptLock();
     if (!lock.tryLock(5000)) return; // lo recogerá la pasada de cada hora
-    try { falta = sincronizar_(60000); } finally { lock.releaseLock(); }
+    try { falta = desde = sincronizar_(40000, desde); } finally { lock.releaseLock(); }
     if (falta) Utilities.sleep(1500);
   }
-  if (falta) ponDisparador_('seguir', function (t) { t.timeBased().after(60000).create(); });
+  if (falta) { props_().setProperty('SIGUE', String(desde)); ponDisparador_('seguir', function (t) { t.timeBased().after(60000).create(); }); }
 }
-function seguir() { quitaDisparador_('seguir'); alCambiar(); }
 function cadaHora() { if (props_().getProperty('HASTA')) alCambiar(); }
 function cadaNoche() { alCambiar(); continuar(); }
 

@@ -41,7 +41,7 @@ Cada vídeo se para a los 30 minutos (`MINUTOS` en `public/camaras.js`) para no 
 
 ## Misas
 
-Navegador → Omnia → script de Google → calendario «Misas y confesiones». El script crea las misas con 90 días de antelación, con sus confesiones, y recoge lo que se cambie desde el móvil. **Las intenciones llevan nombres: están solo en una hoja privada de Google, nunca en este repositorio.**
+Navegador → Omnia → script de Google → calendario «Misas y confesiones». El script tiene creadas las misas de un año, con sus confesiones (el día 1 de cada mes añade un mes más), y recoge lo que se cambie desde el móvil. **Las intenciones llevan nombres: están solo en una hoja privada de Google, nunca en este repositorio.**
 
 Instalación, una sola vez, con la cuenta sansebastianmartir@gmail.com:
 

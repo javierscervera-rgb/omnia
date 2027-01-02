@@ -4,9 +4,10 @@ var URL_API = document.querySelector('meta[name=misas-endpoint]').content.trim()
 var DEMO = !URL_API;
 var DS = ['domingo', 'lunes', 'martes', 'miércoles', 'jueves', 'viernes', 'sábado'];
 var $ = function (id) { return document.getElementById(id); };
-var S = { lit: {}, aj: null, ints: [], misas: [], lunes: '', vista: 'misas', filtro: 'todas', cal: '', hasta: '' };
-var B = { aj: null, ints: [], misas: [], lunes: '' }; // lo último que ha dicho Google; S es eso más los cambios sin guardar
-var HOY = new Intl.DateTimeFormat('sv-SE', { timeZone: 'Europe/Madrid', dateStyle: 'short' }).format(new Date());
+var S = { lit: {}, aj: null, ints: [], misas: [], dia: '', modo: 'lista', vista: 'misas', filtro: 'todas', cal: '', hasta: '' };
+var B = { aj: null, ints: [], misas: [] }; // lo último que ha dicho Google; S es eso más los cambios sin guardar
+function hoy() { return new Intl.DateTimeFormat('sv-SE', { timeZone: 'Europe/Madrid', dateStyle: 'short' }).format(new Date()); }
+var HOY = hoy();
 
 /* ---------- utilidades ---------- */
 function el(tag, at) {
@@ -103,7 +104,7 @@ function rehaz() {
   var st = clon(B), ints = JSON.stringify(S.ints);
   cola.forEach(function (op) { APLICA[op.accion](st, op); });
   S.aj = st.aj; S.ints = st.ints; S.misas = st.misas;
-  pintaDias(); pintaCola();
+  pinta(); pintaCola();
   if (S.vista === 'int' && JSON.stringify(S.ints) !== ints) pintaInts();
 }
 function encola(op) { op.estado = 'espera'; op.n = 0; cola.push(op); rehaz(); corre(); }
@@ -118,7 +119,7 @@ function guardaMisa(m, cambia) {
 function quitaMisa(m) {
   var id = ids[m.id] || m.id, esta = function (o) { return o.id === id && o.estado !== 'envia'; }, sinCrear = cola.some(function (o) { return esta(o) && o.nueva; });
   cola = cola.filter(function (o) { return !esta(o); });
-  if (sinCrear) { rehaz(); return cargaSemana(true); }
+  if (sinCrear) { rehaz(); return refresca(); }
   encola({ accion: 'borrar', id: id });
 }
 function envia(op) {
@@ -156,7 +157,7 @@ function corre() {
     op.estado = 'error'; op.error = e.message;
   }).then(function () {
     rev++; activo = null; rehaz(); corre();
-    if (!activo) cargaSemana(true);
+    if (!activo) refresca();
   });
 }
 function pintaCola() {
@@ -165,47 +166,186 @@ function pintaCola() {
   c.dataset.e = e; clearTimeout(tCola);
   if (e === 'mal') c.replaceChildren(el('span', {}, (mal.length > 1 ? mal.length + ' cambios sin guardar. ' : 'Un cambio sin guardar. ') + mal[0].error),
     el('button', { type: 'button', class: 'b', on: { click: function () { mal.forEach(function (o) { o.estado = 'espera'; o.n = 0; }); pintaCola(); corre(); } } }, 'Reintentar'),
-    el('button', { type: 'button', class: 'b', on: { click: function () { cola = cola.filter(function (o) { return o.estado !== 'error'; }); rehaz(); cargaSemana(true); } } }, 'Descartar'));
+    el('button', { type: 'button', class: 'b', on: { click: function () { cola = cola.filter(function (o) { return o.estado !== 'error'; }); rehaz(); refresca(); } } }, 'Descartar'));
   else c.textContent = e === 'va' ? (n > 1 ? 'Guardando ' + n + ' cambios…' : 'Guardando…') : e === 'ya' ? 'Guardado' : '';
   c.hidden = !e;
   if (e === 'ya') tCola = setTimeout(function () { c.dataset.e = ''; c.hidden = true; }, 2500);
 }
 window.addEventListener('beforeunload', function (e) { if (cola.length) { e.preventDefault(); e.returnValue = ''; } });
 
-/* ---------- misas ---------- */
-var pide = 0;
-function cargaSemana(callado) {
-  var a = S.lunes, b = sumaDias(a, 6), k = ++pide, r0 = rev;
-  $('rango').textContent = rango(a, b);
-  if (!callado) $('dias').classList.add('carga');
-  return api('misas', { desde: a, hasta: b }).then(function (r) {
-    if (k !== pide) return;
-    if (rev !== r0) return cargaSemana(callado); // se ha guardado algo mientras tanto
-    B.misas = r.misas; B.lunes = a; rehaz();
-  }).catch(function (e) { if (k === pide && !callado) aviso(e.message); }).finally(function () { if (k === pide) $('dias').classList.remove('carga'); });
+/* ---------- carga de misas, por semanas ----------
+   Google da como mucho 45 días de una vez. «hay»: semanas que ya se pueden pintar; «fresca»: las que no hace falta volver a pedir. */
+var hay = {}, fresca = {}, pidiendo = {}, tFallo;
+function asegura(a, b) {
+  var ws = [], w, fin = lunesDe(b);
+  function manda() { if (ws.length) carga(ws); ws = []; }
+  for (w = lunesDe(a); w <= fin; w = sumaDias(w, 7)) {
+    if (fresca[w] || pidiendo[w]) manda(); else ws.push(w);
+    if (ws.length === 6) manda();
+  }
+  manda();
 }
+function carga(ws) {
+  var a = ws[0], b = sumaDias(ws[ws.length - 1], 6), r0 = rev;
+  ws.forEach(function (w) { pidiendo[w] = 1; });
+  function suelta() { ws.forEach(function (w) { delete pidiendo[w]; }); }
+  return api('misas', { desde: a, hasta: b }).then(function (r) {
+    suelta();
+    if (rev !== r0) return asegura(a, b); // se ha guardado algo mientras tanto
+    var van = {}; r.misas.forEach(function (m) { van[m.id] = 1; });
+    B.misas = B.misas.filter(function (m) { return (m.f < a || m.f > b) && !van[m.id]; }).concat(r.misas);
+    ws.forEach(function (w) { hay[w] = fresca[w] = 1; });
+    rehaz();
+  }).catch(function (e) {
+    suelta();
+    if (!tFallo) aviso(e.message);
+    clearTimeout(tFallo); tFallo = setTimeout(function () { tFallo = 0; pideVisible(); }, 6000);
+  });
+}
+/* Lo que se está viendo en cada vista */
+function visible() {
+  if (S.modo === 'semana') return [lunesDe(S.dia), sumaDias(lunesDe(S.dia), 6)];
+  if (S.modo === 'mes') { var g = rejillaMes(S.dia); return [g, sumaDias(g, 41)]; }
+  return [sumaDias(S.dia, -7), sumaDias(S.dia, 28)];
+}
+function pideVisible() { var v = visible(); asegura(v[0], v[1]); }
+function refresca() { fresca = {}; pideVisible(); }
+
+/* ---------- misas: lista, semana y mes ---------- */
+var L = { ini: '', fin: '', tope: false };
+function rejillaMes(f) { return lunesDe(f.slice(0, 8) + '01'); }
+function mesMas(f, n) { var i = Number(f.slice(0, 4)) * 12 + Number(f.slice(5, 7)) - 1 + n; return Math.floor(i / 12) + '-' + dosCifras(i % 12 + 1) + '-01'; }
 function rango(a, b) {
   var m = function (f) { return MESES[Number(f.slice(5, 7)) - 1].slice(0, 3); };
   return Number(a.slice(8)) + (a.slice(5, 7) === b.slice(5, 7) ? '' : ' ' + m(a)) + ' – ' + Number(b.slice(8)) + ' ' + m(b) + ' ' + b.slice(0, 4);
 }
-function pintaDias() {
-  if (!B.lunes) return;
-  var c = $('dias'), act = document.activeElement, k = act && c.contains(act) && act.dataset.k;
-  for (var i = 0; i < 7; i++) {
-    var f = sumaDias(B.lunes, i), ms = S.misas.filter(function (m) { return m.f === f; }).sort(function (a, b) { return a.h < b.h ? -1 : 1; });
-    var cambiando = cola.some(function (o) { return o.accion === 'dia' && o.d.fecha === f && o.estado !== 'error'; });
-    var firma = JSON.stringify([f, ms, tipoDia(f, S.aj), cambiando, S.hasta]), viejo = c.children[i];
-    if (viejo && viejo.dataset.firma === firma) continue;
-    var n = pintaDia(f, ms, cambiando); n.dataset.firma = firma;
-    if (viejo) viejo.replaceWith(n); else c.append(n);
-  }
-  if (k && !c.contains(act)) { var otra = [].filter.call(c.querySelectorAll('[data-k]'), function (x) { return x.dataset.k === k; })[0]; if (otra) otra.focus({ preventScroll: true }); }
+function porDias() {
+  var r = {};
+  S.misas.forEach(function (m) { (r[m.f] = r[m.f] || []).push(m); });
+  Object.keys(r).forEach(function (f) { r[f].sort(function (a, b) { return a.h < b.h ? -1 : 1; }); });
+  return r;
 }
-function pintaDia(f, ms, cambiando) {
-  var l = S.lit[f], t = tipoDia(f, S.aj);
+/* Más allá de un año las misas aún no existen: se enseña lo que tocará */
+function previstas(f, ms) {
+  if (!S.hasta || f <= S.hasta) return [];
+  return planDia(f, S.aj).filter(function (x) { return !ms.some(function (m) { return m.h === x.h; }); });
+}
+function pinta() {
+  if (!S.dia || S.vista !== 'misas') return;
+  titulo();
+  $('dias').hidden = S.modo !== 'lista'; $('cua').hidden = S.modo === 'lista'; $('tope').hidden = S.modo !== 'lista' || !L.tope; $('aro').hidden = S.modo !== 'mes';
+  var caja = $('v-misas'), act = document.activeElement, k = act && caja.contains(act) && act.dataset.k, ms = porDias();
+  if (S.modo === 'lista') pintaLista(ms); else pintaCuadro(ms);
+  if (k && !caja.contains(act)) { var otra = [].filter.call($(S.modo === 'lista' ? 'dias' : 'cua').querySelectorAll('[data-k]'), function (x) { return x.dataset.k === k; })[0]; if (otra) otra.focus({ preventScroll: true }); }
+}
+function titulo() {
+  var l = lunesDe(S.dia);
+  $('rango').textContent = S.modo === 'semana' ? rango(l, sumaDias(l, 6)) : mayus(mesLargo(S.dia));
+  $('ant').hidden = $('sig').hidden = S.modo === 'lista'; $('bOm').hidden = S.modo !== 'lista';
+  $('ant').setAttribute('aria-label', S.modo === 'mes' ? 'Mes anterior' : 'Semana anterior'); $('sig').setAttribute('aria-label', S.modo === 'mes' ? 'Mes siguiente' : 'Semana siguiente');
+}
+/* Pone el día en su sitio solo si ha cambiado algo */
+function ponDia(c, viejo, f, ms) {
+  ms = ms[f] || [];
+  var cambiando = cola.some(function (o) { return o.accion === 'dia' && o.d.fecha === f && o.estado !== 'error'; }), lista = !!hay[lunesDe(f)];
+  var firma = JSON.stringify([f, ms, tipoDia(f, S.aj), cambiando, lista, previstas(f, ms)]);
+  if (viejo && viejo.dataset.firma === firma) return;
+  var n = pintaDia(f, ms, cambiando, lista); n.dataset.firma = firma; n.dataset.f = f;
+  if (viejo) viejo.replaceWith(n); else c.append(n);
+}
+
+/* --- lista sin fin --- */
+function alto() { return $('barra').offsetHeight; }
+function primero() { // primer día que asoma por debajo de la barra
+  var h = alto() + 8, xs = $('dias').children, a = 0, b = xs.length - 1;
+  while (a < b) { var m = (a + b) >> 1; if (xs[m].getBoundingClientRect().bottom > h) b = m; else a = m + 1; }
+  return xs[a];
+}
+function pintaLista(ms) {
+  var c = $('dias'), ancla = c.children.length && !c.hidden ? primero() : null, af = ancla && ancla.dataset.f, y = ancla && ancla.getBoundingClientRect().top;
+  while (c.firstChild && c.firstChild.dataset.f > L.ini) { // días nuevos por arriba
+    var f0 = sumaDias(c.firstChild.dataset.f, -1), hueco = el('article'); hueco.dataset.f = f0; c.prepend(hueco);
+  }
+  for (var f = L.ini, i = 0; f <= L.fin; f = sumaDias(f, 1), i++) ponDia(c, c.children[i], f, ms);
+  if (af) { // lo que se estaba viendo no se mueve
+    var d = c.children[diasEntre(L.ini, af)].getBoundingClientRect().top - y;
+    if (Math.abs(d) > 1) window.scrollBy(0, d);
+  }
+}
+function diasEntre(a, b) { return Math.round((Date.parse(b) - Date.parse(a)) / 864e5); }
+function alDeslizar() {
+  if (S.vista !== 'misas' || S.modo !== 'lista' || !$('dias').children.length || $('app').hidden) return;
+  var d = primero(), crece = false, abajo = document.documentElement.scrollHeight - window.innerHeight - window.scrollY;
+  if (d.dataset.f !== S.dia) { S.dia = d.dataset.f; titulo(); }
+  if (abajo < 1800) { L.fin = sumaDias(L.fin, 28); crece = true; }
+  if (window.scrollY < 900 && !L.tope) {
+    // por arriba se añade cuando ya están los datos, para que nada salte
+    var w = sumaDias(L.ini, -28);
+    if (hay[lunesDe(w)] && hay[lunesDe(sumaDias(L.ini, -1))]) {
+      if (L.ini <= HOY && !S.misas.some(function (m) { return m.f >= w && m.f < L.ini; })) L.tope = true; else L.ini = w;
+      crece = true;
+    } else asegura(w, sumaDias(L.ini, -1));
+  }
+  if (crece) pinta();
+  if (!tFallo) asegura(S.dia, sumaDias(S.dia, 28) < L.fin ? sumaDias(S.dia, 28) : L.fin);
+}
+function alDia(f) { // lleva la lista a un día
+  if (!L.ini || f < L.ini || f > L.fin) { L = { ini: sumaDias(lunesDe(f), -7), fin: sumaDias(lunesDe(f), 34), tope: false }; $('dias').textContent = ''; }
+  S.dia = f; pinta();
+  var d = $('dias').children[diasEntre(L.ini, f)];
+  window.scrollBy(0, d.getBoundingClientRect().top - alto() - 14);
+}
+
+/* --- semana y mes --- */
+function tono(n) { return { 'don Javier': 'am', 'don Gonzalo': 've' }[n] || (n === POR_DET ? 'gr' : 'az'); }
+function corto(n) { return mayus(n.replace(/^(don|d\.|p\.|padre)\s+/i, '')); }
+function pintaCuadro(ms) {
+  var c = $('cua'), mes = S.modo === 'mes', a = mes ? rejillaMes(S.dia) : lunesDe(S.dia), n = mes ? 42 : 7, xs = [];
+  if (mes && sumaDias(a, 35).slice(0, 7) !== S.dia.slice(0, 7)) n = 35;
+  for (var i = 0; i < n; i++) { var f = sumaDias(a, i), l = ms[f] || []; xs.push([f, l, previstas(f, l), tipoDia(f, S.aj), !!hay[lunesDe(f)]]); }
+  var firma = JSON.stringify([S.modo, S.dia, xs]);
+  if (c.dataset.firma !== firma) { c.dataset.firma = firma; $('cuad').replaceChildren(mes ? cuadroMes(xs) : cuadroSemana(xs)); $('cuad').classList.toggle('carga', xs.some(function (x) { return !x[4]; })); }
+  ponDia($('det'), $('det').firstElementChild, S.dia, ms);
+}
+function elige(f) { S.dia = f; pinta(); pideVisible(); }
+function cabeza(x, mes) {
+  var f = x[0], k = x[1].length + x[2].length;
+  return el('button', { type: 'button', class: 'nd' + (f === HOY ? ' hoy' : '') + (x[3] === 'festivo' ? ' fes' : ''), 'data-k': 'dia' + f, 'aria-pressed': String(f === S.dia), 'aria-label': fechaLarga(f) + ', ' + (k === 1 ? 'una misa' : k ? k + ' misas' : 'sin misas'), on: { click: function () { elige(f); } } },
+    !mes && el('small', {}, DS[diaSemana(f)].slice(0, 3)), el('b', {}, Number(f.slice(8))));
+}
+function cuadroSemana(xs) {
+  function bloque(m, real) {
+    var t = m.h + ' ' + corto(m.celebra), at = { class: 'blo ' + tono(m.celebra) + (real ? '' : ' pre') };
+    var dentro = [el('b', {}, m.h), el('span', {}, corto(m.celebra)), m.funeral && el('em', {}, 'Funeral'), m.puntual && el('em', { class: 'pu' }, m.puntual.split('\n').join(', '))];
+    if (!real) return el('div', at, dentro);
+    at.type = 'button'; at['data-k'] = m.id + 'blo'; at['aria-label'] = 'Editar la misa de las ' + t + (m.puntual ? ', ' + m.puntual : ''); at.on = { click: function () { S.dia = m.f; pinta(); abreMisa(m); } };
+    return el('button', at, dentro);
+  }
+  return el('div', { class: 'cs' }, xs.map(function (x) { return cabeza(x); }), [0, 1].map(function (tarde) {
+    return xs.map(function (x) {
+      var l = x[1].map(function (m) { return [m, true]; }).concat(x[2].map(function (m) { return [m, false]; })).filter(function (y) { return (y[0].h >= '14:00') === !!tarde; });
+      l.sort(function (p, q) { return p[0].h < q[0].h ? -1 : 1; });
+      return el('div', { class: 'cel' + (x[0] === S.dia ? ' sel' : '') + (tarde ? ' tar' : '') }, l.map(function (y) { return bloque(y[0], y[1]); }));
+    });
+  }).reduce(function (p, q) { return p.concat(q); }));
+}
+function cuadroMes(xs) {
+  return el('div', { class: 'cm' }, xs.slice(0, 7).map(function (x) { return el('span', { class: 'ds', 'aria-hidden': 'true' }, DS[diaSemana(x[0])].slice(0, 3)); }), xs.map(function (x) {
+    var b = cabeza(x, true), l = x[1].map(function (m) { return [m, '']; }).concat(x[2].map(function (m) { return [m, ' pre']; })).sort(function (p, q) { return p[0].h < q[0].h ? -1 : 1; });
+    if (x[0].slice(0, 7) !== S.dia.slice(0, 7)) b.classList.add('fue');
+    b.append(el('span', { class: 'pts' }, l.map(function (y) { return el('i', { class: tono(y[0].celebra) + y[1] + (y[0].funeral || y[0].puntual ? ' pu' : '') }, el('span', {}, y[0].h + ' ' + corto(y[0].celebra))); })));
+    return b;
+  }));
+}
+function mueve(n) { elige(S.modo === 'mes' ? (function (f) { return f.slice(0, 7) === HOY.slice(0, 7) ? HOY : f; })(mesMas(S.dia, n)) : sumaDias(S.dia, 7 * n)); }
+
+function pintaDia(f, ms, cambiando, lista) {
+  var l = S.lit[f], t = tipoDia(f, S.aj), prev = previstas(f, ms);
   var ul = el('ul', { class: 'lista' }, ms.map(function (m) { return el('li', {}, pintaMisa(m)); }));
-  if (!ms.length) ul.append(el('li', { class: 'nada' }, f < HOY ? 'Sin misas guardadas.' : S.hasta && f > S.hasta ? 'Las misas se crean solas con 90 días de antelación.' : esTriduo(f) ? 'Triduo Pascual: añade aquí las celebraciones.' : 'No hay misas este día.'));
-  var d = el('article', { class: 'dia' + (f === HOY ? ' hoy' : ''), id: 'd' + f },
+  prev.forEach(function (x) { ul.append(el('li', { class: 'prev' }, el('b', {}, x.h), el('span', {}, nombre(x.celebra)))); });
+  if (prev.length) ul.append(el('li', { class: 'nada' }, 'Horario previsto. Aún no se puede cambiar.'));
+  if (!ul.children.length) ul.append(el('li', { class: 'nada' }, !lista ? 'Cargando…' : f < HOY ? 'Sin misas guardadas.' : esTriduo(f) ? 'Triduo Pascual: añade aquí las celebraciones.' : 'No hay misas este día.'));
+  var d = el('article', { class: 'dia' + (f === HOY ? ' hoy' : '') },
     el('div', {}, el('div', { class: 't' },
       el('h2', {}, el('span', {}, fechaLarga(f)), f === HOY && el('span', { class: 'etq' }, 'Hoy'), t === 'festivo' && diaSemana(f) !== 0 && el('span', { class: 'etq' }, 'Festivo'), cambiando && el('span', { class: 'etq' }, 'Cambiando horario…'),
         l && el('small', {}, l[0] + (l[2] && l[2] !== 'domingo' ? ' · ' + l[2] : '')))),
@@ -331,7 +471,7 @@ function abreMisa(m) {
     var cambia = {};
     Object.keys(d).forEach(function (k) { if (nueva || d[k] !== (k === 'puntual' ? m[k].split('\n').join(', ') : k === 'funeral' ? !!m[k] : m[k])) cambia[k] = d[k]; });
     cierra(); guardaMisa(m, cambia);
-    if (lunesDe(d.f) !== S.lunes) { S.lunes = lunesDe(d.f); cargaSemana(); }
+    if (d.f !== m.f) irA(d.f);
   });
 }
 function abreDia(f) {
@@ -431,7 +571,7 @@ function pintaAj() {
   var ff = el('input', { type: 'date' }), fn = el('input', { placeholder: 'Nombre de la fiesta' }), fr = el('input', { type: 'checkbox', checked: true });
   var g = el('button', { type: 'button', class: 'b pri', on: { click: function () {
     cola = cola.filter(function (o) { return o.accion !== 'ajustes' || o.estado === 'envia'; });
-    encola({ accion: 'ajustes', hecho: 'Ajustes guardados. Las misas ya creadas se irán actualizando en unos minutos.',
+    encola({ accion: 'ajustes', hecho: 'Ajustes guardados. Las misas ya creadas se irán actualizando poco a poco; puede tardar un rato.',
       d: { ajustes: clon({ laborable: a.laborable, festivo: a.festivo, laborableVerano: a.laborableVerano, festivoVerano: a.festivoVerano, durLaborable: a.durLaborable, durFestivo: a.durFestivo, mananaFestivo: a.mananaFestivo, festivos: a.festivos }) } });
   } } }, 'Guardar ajustes');
   v.append(el('p', {}, 'Estos son los valores por defecto. Lo que hayas cambiado a mano en una misa se respeta.'),
@@ -472,24 +612,66 @@ function ve(v) {
   document.querySelectorAll('nav button').forEach(function (b) { if (b.dataset.v === v) b.setAttribute('aria-current', 'page'); else b.removeAttribute('aria-current'); });
   if (v === 'int') pintaInts();
   if (v === 'aj') pintaAj();
-  window.scrollTo(0, 0);
+  if (v === 'misas' && S.dia) irA(S.dia); else window.scrollTo(0, 0);
 }
-function irA(f) { S.lunes = lunesDe(f); return cargaSemana().then(function () { var d = $('d' + f); if (d && f !== S.lunes) d.scrollIntoView(); }); }
+function irA(f) {
+  if (S.modo === 'lista') alDia(f); else { S.dia = f; pinta(); window.scrollTo(0, 0); }
+  pideVisible();
+}
+function ponModo(m, sin) {
+  if (m === S.modo && !sin) return;
+  S.modo = m;
+  var bs = $('modo').querySelectorAll('button');
+  bs.forEach(function (b, i) { var si = b.dataset.m === m; b.setAttribute('aria-checked', String(si)); b.tabIndex = si ? 0 : -1; if (si) $('modo').style.setProperty('--i', i); });
+  try { localStorage.setItem('misas-vista', m); } catch (e) {}
+  if (!sin) irA(S.dia);
+}
 function entra() {
   return api('estado').then(function (r) {
     B.aj = r.ajustes; B.aj.dias = B.aj.dias || {}; B.ints = r.intenciones; S.aj = clon(B.aj); S.ints = clon(B.ints); S.cal = r.cal; S.hasta = r.hasta;
-    $('entrar').hidden = true; $('app').hidden = false; ve('misas');
-    return irA(HOY);
+    $('entrar').hidden = true; $('app').hidden = false;
+    var g; try { g = localStorage.getItem('misas-vista'); } catch (e) {}
+    ponModo(/^(semana|mes)$/.test(g) ? g : 'lista', true); S.dia = HOY; ve('misas');
   });
 }
-$('ant').onclick = function () { S.lunes = sumaDias(S.lunes, -7); cargaSemana(); window.scrollTo(0, 0); };
-$('sig').onclick = function () { S.lunes = sumaDias(S.lunes, 7); cargaSemana(); window.scrollTo(0, 0); };
+$('ant').onclick = function () { mueve(-1); };
+$('sig').onclick = function () { mueve(1); };
 $('bHoy').onclick = function () { irA(HOY); };
+/* El selector de vista se puede tocar o arrastrar */
+(function () {
+  var c = $('modo'), bs = [].slice.call(c.querySelectorAll('button')), baja = false;
+  function en(e) { var r = c.getBoundingClientRect(); return bs[Math.max(0, Math.min(bs.length - 1, Math.floor((e.clientX - r.left) / r.width * bs.length)))].dataset.m; }
+  c.onpointerdown = function (e) { baja = true; try { c.setPointerCapture(e.pointerId); } catch (x) {} };
+  c.onpointermove = function (e) { if (baja) ponModo(en(e)); };
+  c.onpointerup = function (e) { if (baja) ponModo(en(e)); baja = false; };
+  c.onpointercancel = function () { baja = false; };
+  c.onclick = function (e) { var b = e.target.closest('button'); if (b && !e.detail) ponModo(b.dataset.m); }; // teclado y lectores de pantalla
+  c.onkeydown = function (e) {
+    var d = { ArrowRight: 1, ArrowLeft: -1 }[e.key]; if (!d) return;
+    e.preventDefault(); var b = bs[(bs.indexOf(document.activeElement) + d + bs.length) % bs.length]; ponModo(b.dataset.m); b.focus();
+  };
+})();
+/* En semana y mes, deslizar de lado pasa a la anterior o la siguiente */
+(function () {
+  var x, y;
+  $('cuad').addEventListener('touchstart', function (e) { x = e.touches.length === 1 ? e.touches[0].clientX : null; y = e.touches[0].clientY; }, { passive: true });
+  $('cuad').addEventListener('touchend', function (e) {
+    if (x == null) return;
+    var dx = e.changedTouches[0].clientX - x, dy = e.changedTouches[0].clientY - y;
+    if (Math.abs(dx) > 50 && Math.abs(dx) > 2 * Math.abs(dy)) { e.preventDefault(); mueve(dx < 0 ? 1 : -1); }
+  });
+})();
+var tic = false;
+window.addEventListener('scroll', function () { if (!tic) { tic = true; requestAnimationFrame(function () { tic = false; alDeslizar(); }); } }, { passive: true });
 $('bSus').onclick = abreSus;
 $('dX').onclick = cierra;
 $('df').onsubmit = function (e) { e.preventDefault(); if (alGuardar) alGuardar(); };
 document.querySelectorAll('nav button').forEach(function (b) { b.onclick = function () { ve(b.dataset.v); }; });
-document.addEventListener('visibilitychange', function () { if (!document.hidden && S.aj && !$('dlg').open) cargaSemana(true); });
+document.addEventListener('visibilitychange', function () { 
+  if (document.hidden || !S.aj || $('dlg').open) return;
+  if (hoy() !== HOY && !cola.length) return location.reload(); // la página se quedó abierta de un día para otro
+  refresca();
+});
 function arranca() {
   $('entrar').hidden = true;
   return entra().catch(function (e) { $('entrar').hidden = false; $('entErr').textContent = e.message; });
