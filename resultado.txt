@@ -1,0 +1,40 @@
+BIEN Omnia pide la contraseña 
+BIEN entran las dos ventanas /misas/|true 3
+BIEN cristal en misas 1|oscuro|rgba(0, 0, 0, 0)|5705
+BIEN cristal en certificados 1|oscuro|rgba(0, 0, 0, 0)|1395
+BIEN cristal en promultis 1|oscuro|rgba(0, 0, 0, 0)|102
+BIEN vistas de Misas true,true,false,none|true,false,true,none|false,false,true,none
+BIEN enlaces de Claude https://claude.ai/cowork/project/01a23592-21e9-77fa-a15f-9136657f074d
+BIEN letra de Misas [0.85, 0.9, 0.8, 0.7, 1.4]
+BIEN Misas cabe a lo ancho -8
+BIEN cámara a toda la ventana true|Reducir
+BIEN la cámara vuelve a su tamaño false|true|false|Ampliar
+BIEN la barra tiene los seis botones 
+BIEN minimizar en la barra 
+BIEN volver a su sitio 
+BIEN el botón trae al frente 
+BIEN el botón minimiza la de delante 
+BIEN minimizar todo 
+BIEN mostrar todo 
+BIEN barra de 640 
+BIEN barra de 100 
+BIEN un aviso recupera la ventana minimizada 
+BIEN abrir certificado de bautismo CERTIFICADO DE BAUTISMO|object
+BIEN imprimir certificado 
+BIEN hoja de imprimir abierta 
+BIEN guardar PDF en Descargas Certificado de bautismo.pdf
+BIEN ver PDF en su ventana 
+BIEN Google contesta fallo:interaction_required
+BIEN reconexión con Google 1||true
+BIEN entrada de Promultis dentro de la app 
+BIEN Google de Promultis va al navegador 
+BIEN caja cifrada de Cloudflare 
+BIEN dirección de entrada https://ejemplo.org/cdn-cgi/access/cli?aud=abc&token=a-_%3D&redirect_url=https://ejemplo.org?aud%3Dabc%26token%3Da-_%253D&send_org_token=true&edge_token_transfer=true
+BIEN reconoce la página de entrada 
+BIEN portada de entrada 
+BIEN la portada se quita 
+BIEN aviso de confirmar 
+BIEN confirmar devuelve sí 1
+BIEN imprimir recibo 
+BIEN FIN 
+BIEN Google reconoce la app

@@ -1,0 +1,4 @@
+salida/OMNIA.app: replacing existing signature
+Lista: /Users/runner/work/omnia/omnia/mac/salida/OMNIA.app
+salida/OMNIA.app: replacing existing signature
+Lista: /Users/runner/work/omnia/omnia/mac/salida/OMNIA.app
