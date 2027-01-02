@@ -15,6 +15,9 @@
   /* Lista, semana y mes: selector de cristal, y el calendario aprovecha las ventanas anchas */
   .modo { background: var(--v-campo); border-radius: 999px; box-shadow: inset 0 0 0 1px var(--v-borde); }
   .modo::before { background: var(--v-activo); border-radius: 999px; box-shadow: var(--v-brillo); }
+  html[data-vidrio="claro"] .modo { background: rgba(40, 28, 84, .15); }
+  html[data-vidrio="claro"] .modo::before { box-shadow: 0 1px 3px rgba(40, 28, 84, .35); }
+  html[data-vidrio="claro"] .modo button[aria-checked=true] { color: var(--granate); }
   .modo button { border-radius: 999px; color: var(--v-texto); }
   .modo button[aria-checked=true] { color: var(--v-texto); }
   .sem strong { padding-left: 8px; }
